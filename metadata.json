@@ -1,0 +1,6 @@
+{
+  "name": "ArrStack Studio",
+  "description": "Modular Arr stack configurator and automated Docker deployer with Gluetun VPN, qBittorrent, Prowlarr, Sonarr, Radarr, Lidarr, Chaptarr, Bazarr, Seerr, Recyclarr, and Jellyfin.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

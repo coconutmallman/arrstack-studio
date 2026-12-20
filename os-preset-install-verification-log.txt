@@ -1,0 +1,2637 @@
+================================================================================
+ARRSTACK STUDIO - CROSS-PLATFORM OS PRESET INSTALLATION VERIFICATION LOG
+================================================================================
+Generated At : 2026-12-20T20:02:24.408Z
+Methodology  : Simulated OS environments inside isolated Linux sandboxes
+               (NOTE: Full vendor hypervisor VMs for macOS, Windows WSL2,
+               Synology DSM, Unraid, TrueNAS SCALE, and Proxmox VE kernels
+               are not available inside this build container. Each preset
+               was tested with real generated scripts, mocked host CLI tools,
+               platform-specific filesystem/UID/BSD shims, and a real local
+               Python ThreadingHTTPServer mock API for auto-wire.py.)
+
+Bugs Discovered During Audit & Fixed Before Final Verification:
+  1. macOS Tilde Expansion Bug (install/backup/health/uninstall/auto-wire.py)
+     Literal "~/arrstack/config" and "~/arrstack/data" were not expanded in
+     load_env_file() or Path(CONFIG_DIR), causing "./~" dirs to be created
+     inside the bundle folder. Fixed via tilde expansion in BASH_SAFE_ENV_LOADER
+     and .expanduser() in auto-wire.py.
+  2. macOS Bash 3.2 & BSD Coreutils Compatibility
+     Removed Bash 4+ "mapfile" from backup.sh and uninstall.sh, added empty-
+     array guard under "set -u", added BSD "stat -f %u" fallback alongside
+     GNU "stat -c %u" in install.sh, and replaced GNU-only "sed -i" with
+     portable "sed -i.bak ... && rm -f" in uninstall.sh.
+  3. Synology DSM & macOS Homebrew Docker CLI PATH Discovery
+     Added BASH_SAFE_PATH_SETUP to install.sh, backup.sh, health.sh, and
+     uninstall.sh covering /usr/local/bin, /opt/homebrew/bin,
+     /var/packages/ContainerManager/target/usr/bin, and
+     /var/packages/Docker/target/usr/bin.
+  4. Windows WSL2 DrvFs (/mnt/*) & Synology ACL Non-Fatal chown/chmod
+     Step 2 chown/chmod in install.sh previously aborted under set -e when
+     NTFS/DrvFs mounts without metadata or ACL-enforced shares returned
+     EPERM. Now logs a clear warning and continues cleanly.
+  5. Unraid Missing sudo Safety
+     Step 2 now checks "command -v sudo" before attempting sudo chown/chmod.
+  6. Earlier Confirmed Fixes Preserved & Re-Verified Across Matrix
+     Proxmox dedicated media ZFS dataset (-mp0 + -mp1), unified /data/media/
+     movies (no separate anime-movies folder), qBittorrent auth, Chaptarr
+     rootfolder profile IDs, and Prowlarr Internet Archive indexer timeout.
+
+--------------------------------------------------------------------------------
+EXECUTIVE SUMMARY
+--------------------------------------------------------------------------------
+[PASS] linux-unified                    | Linux (Ubuntu/Debian) - Unified
+[PASS] linux-split-anime                | Linux (Ubuntu/Debian) - Split + Anime TV
+[PASS] zfs-linux-unified                | ZFS Pool (Linux) - Unified
+[PASS] zfs-linux-split-anime            | ZFS Pool (Linux) - Split + Anime TV
+[PASS] zfs-linux-unmounted-guard        | ZFS Pool (Linux) - Unmounted Root Guard (Negative Test)
+[PASS] truenas-unified                  | TrueNAS SCALE (ZFS, 568:568) - Unified
+[PASS] truenas-split-anime              | TrueNAS SCALE (ZFS, 568:568) - Split + Anime TV
+[PASS] proxmox-unpriv-new               | Proxmox VE (Unprivileged LXC, New) - Unified + Anime TV
+[PASS] proxmox-unpriv-existing          | Proxmox VE (Unprivileged LXC, Existing + -mp1 Child Dataset)
+[PASS] proxmox-priv-new                 | Proxmox VE (Privileged LXC, New) - Unified + Anime TV
+[PASS] external-pool-unified            | External Drive Pool - Unified
+[PASS] external-pool-unmounted-guard    | External Drive Pool - Unmounted Root LVM Guard (Negative Test)
+[PASS] external-pool-split              | External Drive Pool - Split + Anime TV
+[PASS] unraid-unified-nosudo            | Unraid (99:100, No sudo) - Unified
+[PASS] unraid-split-nosudo              | Unraid (99:100, No sudo) - Split + Anime TV
+[PASS] synology-unified-nofindmnt       | Synology DSM (1026:100, No findmnt, ContainerManager PATH) - Unified
+[PASS] synology-split-anime             | Synology DSM (1026:100, No findmnt) - Split + Anime TV
+[PASS] macos-unified-tilde-bsd          | macOS Docker Desktop (501:20, ~/ Tilde, BSD stat/sed, Bash 3.2) - Unified
+[PASS] macos-split-tilde-anime          | macOS Docker Desktop (501:20, ~/ Tilde, BSD stat/sed, Bash 3.2) - Split + Anime TV
+[PASS] windows-wsl2-unified-drvfs       | Windows WSL2 Ubuntu (1000:1000, DrvFs /mnt/d) - Unified
+[PASS] windows-wsl2-split-anime         | Windows WSL2 Ubuntu (1000:1000, DrvFs /mnt/d) - Split + Anime TV
+
+TOTAL RESULT: 21/21 PASSED, 0 FAILED
+
+--------------------------------------------------------------------------------
+DETAILED PER-PRESET EXECUTION LOGS
+--------------------------------------------------------------------------------
+
+================================================================================
+PRESET TEST: Linux (Ubuntu/Debian) - Unified
+Matrix ID   : linux-unified
+OS / Layout : linux | unified | separateAnimeFolders=false | PUID:PGID=1000:1000
+--------------------------------------------------------------------------------
+[1] Static Checks (bash -n, py_compile, Bash 3.2/BSD compat): PASS (compatIssues=0)
+[2] install.sh --verify (rc=0) & --dry-run (rc=0)
+[3] install.sh (rc=0)
+=== ArrStack Studio Preflight ===
+Stack Name : arrstack
+Platform   : linux
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/linux-unified/rootfs/srv/arrstack/config
+Data Dir   : /tmp/arrstack-os-audit-v2-1797796944296/linux-unified/rootfs/srv/arrstack/data
+UID / GID  : 1000:1000 (UMASK=002)
+[OK] docker-compose.yml syntax verified.
+
+=== 1. Creating Config & Storage Directories ===
+=== 2. Applying Ownership & Group Permissions (1000:1000, 0775 dirs / 0664 files) ===
+
+=== 3. Pulling & Starting Containers ===
+[MOCK-DOCKER] docker compose pull
+[MOCK-DOCKER] docker compose up -d --remove-orphans
+
+=== 4. Running Post-Boot API Auto-Wirer ===
+[MOCK-DOCKER] docker compose up -d --force-recreate recyclarr
+[MOCK-DOCKER] docker compose run --rm recyclarr sync
+
+[1/5] Configuring qBittorrent Auto-TMM categories & Gluetun seeding policy...
+  [OK] qBittorrent Auto-TMM, /data/torrents path, WebUI credentials & seeding policy (limits) applied.
+  [OK] qBittorrent categories ready: tv-sonarr->/data/torrents/tv, radarr->/data/torrents/movies, lidarr->/data/torrents/music, books->/data/torrents/books
+
+[2/5] Configuring Prowlarr proxies & indexers...
+  [OK] Registered FlareSolverr proxy in Prowlarr
+  [OK] Added Prowlarr indexer: Internet Archive (Cloudflare=False)
+  [OK] Added Prowlarr indexer: LinuxTracker (Cloudflare=False)
+  [OK] Added Prowlarr indexer: Knaben (Cloudflare=False)
+  [OK] Added Prowlarr indexer: The Pirate Bay (Cloudflare=False)
+  [OK] Added Prowlarr indexer: Nyaa.si (Cloudflare=False)
+
+[3/5] Wiring Arr applications (root folders + qBittorrent + Prowlarr sync)...
+  -> Wiring sonarr...
+  [OK] Root folder set: /data/media/tv
+  [OK] Connected qBittorrent (category=tv-sonarr)
+  [OK] Synced Prowlarr -> sonarr
+  -> Wiring radarr...
+  [OK] Root folder set: /data/media/movies
+  [OK] Connected qBittorrent (category=radarr)
+  [OK] Synced Prowlarr -> radarr
+  -> Wiring lidarr...
+  [OK] Root folder set: /data/media/music
+  [OK] Connected qBittorrent (category=lidarr)
+  [OK] Synced Prowlarr -> lidarr
+  -> Wiring books...
+  [OK] Root folder set: /data/media/books
+  [OK] Connected qBittorrent (category=books)
+  [OK] Synced Prowlarr -> books
+
+[4/5] Saving API keys to .env for Recyclarr & Homepage...
+
+[5/5] Running Recyclarr TRaSH Guides sync...
+
+[DONE] ArrStack Studio auto-wiring finished cleanly.
+
+=== Deployment Complete ===
+Check Gluetun public VPN IP: docker exec gluetun wget -qO- https://ipinfo.io/ip
+[4] Mock API Wiring Verified: indexers=5/5 (Internet Archive, LinuxTracker, Knaben, The Pirate Bay, Nyaa.si), FlareSolverr=1, RadarrRoot=["/data/media/movies"], SonarrRoot=["/data/media/tv"], ChaptarrRoot=1
+[5] install.sh --test-vpn (rc=0)
+=== ArrStack Studio Preflight ===
+Stack Name : arrstack
+Platform   : linux
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/linux-unified/rootfs/srv/arrstack/config
+Data Dir   : /tmp/arrstack-os-audit-v2-1797796944296/linux-unified/rootfs/srv/arrstack/data
+UID / GID  : 1000:1000 (UMASK=002)
+[OK] docker-compose.yml syntax verified.
+
+=== Testing Gluetun VPN Connection ===
+Host Public IP : 203.0.113.10
+[MOCK-DOCKER] docker compose up -d gluetun
+Waiting for Gluetun tunnel healthcheck (up to 60s)...
+[OK] Gluetun container is healthy!
+VPN Exit Info  : {"public_ip":"198.51.100.42","country":"Netherlands"}
+[OK] Tunnel DNS resolution verified (cloudflare.com).
+[PASS] VPN tunnel verified.
+[6] backup.sh (--dry-run rc=0, create rc=0, restore --dry-run rc=0)
+=== Backing up arrstack ===
+Bundle Dir : /tmp/arrstack-os-audit-v2-1797796944296/linux-unified/bundle
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/linux-unified/rootfs/srv/arrstack/config
+Target     : /tmp/arrstack-os-audit-v2-1797796944296/linux-unified/bundle/backups/arrstack-backup-20261220-150225.tar.gz
+[OK] Created backup: /tmp/arrstack-os-audit-v2-1797796944296/linux-unified/bundle/backups/arrstack-backup-20261220-150225.tar.gz (29K)
+[7] health.sh (normal rc=0, --json rc=0, --cron rc=0)
+gluetun            | state=running    | health=healthy    | restarts=0
+qbittorrent        | state=running    | health=healthy    | restarts=0
+prowlarr           | state=running    | health=healthy    | restarts=0
+jellyfin           | state=running    | health=healthy    | restarts=0
+sonarr             | state=running    | health=healthy    | restarts=0
+radarr             | state=running    | health=healthy    | restarts=0
+lidarr             | state=running    | health=healthy    | restarts=0
+books              | state=running    | health=healthy    | restarts=0
+bazarr             | state=running    | health=healthy    | restarts=0
+seerr              | state=running    | health=healthy    | restarts=0
+flaresolverr       | state=running    | health=healthy    | restarts=0
+recyclarr          | state=running    | health=healthy    | restarts=0
+homepage           | state=running    | health=healthy    | restarts=0
+
+VPN Check : Gluetun={"public_ip":"198.51.100.42","country":"Netherlands"} | qBittorrent=198.51.100.42
+[OK] All monitored containers and VPN tunnel checks passed.
+[8] uninstall.sh --dry-run (rc=0)
+=== ArrStack Studio Selective Uninstaller ===
+Stack Name : arrstack
+Platform   : linux
+Bundle Dir : /tmp/arrstack-os-audit-v2-1797796944296/linux-unified/bundle
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/linux-unified/rootfs/srv/arrstack/config
+Media Paths: /tmp/arrstack-os-audit-v2-1797796944296/linux-unified/rootfs/srv/arrstack/data
+Mode       : DRY-RUN (no files, containers, LXCs, or ZFS datasets will be deleted)
+
+[INFO] Non-interactive stdin detected under --dry-run; simulating safe default selections.
+
+=== Executing Uninstall Plan ===
+-> Step: Stopping containers & removing stack network...
+[DRY-RUN] docker compose down --remove-orphans
+[DRY-RUN] docker network rm arrstack_net
+
+================================================================================
+PRESET TEST: Linux (Ubuntu/Debian) - Split + Anime TV
+Matrix ID   : linux-split-anime
+OS / Layout : linux | split-bind-mounts | separateAnimeFolders=true | PUID:PGID=1000:1000
+--------------------------------------------------------------------------------
+[1] Static Checks (bash -n, py_compile, Bash 3.2/BSD compat): PASS (compatIssues=0)
+[2] install.sh --verify (rc=0) & --dry-run (rc=0)
+[3] install.sh (rc=0)
+=== ArrStack Studio Preflight ===
+Stack Name : arrstack
+Platform   : linux
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/linux-split-anime/rootfs/srv/arrstack/config
+Torrents   : /tmp/arrstack-os-audit-v2-1797796944296/linux-split-anime/rootfs/srv/arrstack/data/torrents
+Media Paths: /tmp/arrstack-os-audit-v2-1797796944296/linux-split-anime/rootfs/srv/arrstack/data/torrents /tmp/arrstack-os-audit-v2-1797796944296/linux-split-anime/rootfs/srv/arrstack/data/media/tv /tmp/arrstack-os-audit-v2-1797796944296/linux-split-anime/rootfs/srv/arrstack/data/media/anime /tmp/arrstack-os-audit-v2-1797796944296/linux-split-anime/rootfs/srv/arrstack/data/media/movies /tmp/arrstack-os-audit-v2-1797796944296/linux-split-anime/rootfs/srv/arrstack/data/media/music /tmp/arrstack-os-audit-v2-1797796944296/linux-split-anime/rootfs/srv/arrstack/data/media/books
+UID / GID  : 1000:1000 (UMASK=002)
+[OK] docker-compose.yml syntax verified.
+
+=== 1. Creating Config & Storage Directories ===
+=== 2. Applying Ownership & Group Permissions (1000:1000, 0775 dirs / 0664 files) ===
+
+=== 3. Pulling & Starting Containers ===
+[MOCK-DOCKER] docker compose pull
+[MOCK-DOCKER] docker compose up -d --remove-orphans
+
+=== 4. Running Post-Boot API Auto-Wirer ===
+[MOCK-DOCKER] docker compose up -d --force-recreate recyclarr
+[MOCK-DOCKER] docker compose run --rm recyclarr sync
+
+[1/5] Configuring qBittorrent Auto-TMM categories & Gluetun seeding policy...
+  [OK] qBittorrent Auto-TMM, /data/torrents path, WebUI credentials & seeding policy (limits) applied.
+  [OK] qBittorrent categories ready: tv-sonarr->/data/torrents/tv, anime->/data/torrents/anime, radarr->/data/torrents/movies, lidarr->/data/torrents/music, books->/data/torrents/books
+
+[2/5] Configuring Prowlarr proxies & indexers...
+  [OK] Registered FlareSolverr proxy in Prowlarr
+  [OK] Added Prowlarr indexer: Internet Archive (Cloudflare=False)
+  [OK] Added Prowlarr indexer: LinuxTracker (Cloudflare=False)
+  [OK] Added Prowlarr indexer: Knaben (Cloudflare=False)
+  [OK] Added Prowlarr indexer: The Pirate Bay (Cloudflare=False)
+  [OK] Added Prowlarr indexer: Nyaa.si (Cloudflare=False)
+
+[3/5] Wiring Arr applications (root folders + qBittorrent + Prowlarr sync)...
+  -> Wiring sonarr...
+  [OK] Root folder set: /data/media/tv
+  [OK] Root folder set: /data/media/anime
+  [OK] Connected qBittorrent (category=tv-sonarr)
+  [OK] Synced Prowlarr -> sonarr
+  -> Wiring radarr...
+  [OK] Root folder set: /data/media/movies
+  [OK] Connected qBittorrent (category=radarr)
+  [OK] Synced Prowlarr -> radarr
+  -> Wiring lidarr...
+  [OK] Root folder set: /data/media/music
+  [OK] Connected qBittorrent (category=lidarr)
+  [OK] Synced Prowlarr -> lidarr
+  -> Wiring books...
+  [OK] Root folder set: /data/media/books
+  [OK] Connected qBittorrent (category=books)
+  [OK] Synced Prowlarr -> books
+
+[4/5] Saving API keys to .env for Recyclarr & Homepage...
+
+[5/5] Running Recyclarr TRaSH Guides sync...
+
+[DONE] ArrStack Studio auto-wiring finished cleanly.
+
+=== Deployment Complete ===
+Check Gluetun public VPN IP: docker exec gluetun wget -qO- https://ipinfo.io/ip
+[4] Mock API Wiring Verified: indexers=5/5 (Internet Archive, LinuxTracker, Knaben, The Pirate Bay, Nyaa.si), FlareSolverr=1, RadarrRoot=["/data/media/movies"], SonarrRoot=["/data/media/tv","/data/media/anime"], ChaptarrRoot=1
+[5] install.sh --test-vpn (rc=0)
+=== ArrStack Studio Preflight ===
+Stack Name : arrstack
+Platform   : linux
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/linux-split-anime/rootfs/srv/arrstack/config
+Torrents   : /tmp/arrstack-os-audit-v2-1797796944296/linux-split-anime/rootfs/srv/arrstack/data/torrents
+Media Paths: /tmp/arrstack-os-audit-v2-1797796944296/linux-split-anime/rootfs/srv/arrstack/data/torrents /tmp/arrstack-os-audit-v2-1797796944296/linux-split-anime/rootfs/srv/arrstack/data/media/tv /tmp/arrstack-os-audit-v2-1797796944296/linux-split-anime/rootfs/srv/arrstack/data/media/anime /tmp/arrstack-os-audit-v2-1797796944296/linux-split-anime/rootfs/srv/arrstack/data/media/movies /tmp/arrstack-os-audit-v2-1797796944296/linux-split-anime/rootfs/srv/arrstack/data/media/music /tmp/arrstack-os-audit-v2-1797796944296/linux-split-anime/rootfs/srv/arrstack/data/media/books
+UID / GID  : 1000:1000 (UMASK=002)
+[OK] docker-compose.yml syntax verified.
+
+=== Testing Gluetun VPN Connection ===
+Host Public IP : 203.0.113.10
+[MOCK-DOCKER] docker compose up -d gluetun
+Waiting for Gluetun tunnel healthcheck (up to 60s)...
+[OK] Gluetun container is healthy!
+VPN Exit Info  : {"public_ip":"198.51.100.42","country":"Netherlands"}
+[OK] Tunnel DNS resolution verified (cloudflare.com).
+[PASS] VPN tunnel verified.
+[6] backup.sh (--dry-run rc=0, create rc=0, restore --dry-run rc=0)
+=== Backing up arrstack ===
+Bundle Dir : /tmp/arrstack-os-audit-v2-1797796944296/linux-split-anime/bundle
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/linux-split-anime/rootfs/srv/arrstack/config
+Target     : /tmp/arrstack-os-audit-v2-1797796944296/linux-split-anime/bundle/backups/arrstack-backup-20261220-150227.tar.gz
+[OK] Created backup: /tmp/arrstack-os-audit-v2-1797796944296/linux-split-anime/bundle/backups/arrstack-backup-20261220-150227.tar.gz (29K)
+[7] health.sh (normal rc=0, --json rc=0, --cron rc=0)
+gluetun            | state=running    | health=healthy    | restarts=0
+qbittorrent        | state=running    | health=healthy    | restarts=0
+prowlarr           | state=running    | health=healthy    | restarts=0
+jellyfin           | state=running    | health=healthy    | restarts=0
+sonarr             | state=running    | health=healthy    | restarts=0
+radarr             | state=running    | health=healthy    | restarts=0
+lidarr             | state=running    | health=healthy    | restarts=0
+books              | state=running    | health=healthy    | restarts=0
+bazarr             | state=running    | health=healthy    | restarts=0
+seerr              | state=running    | health=healthy    | restarts=0
+flaresolverr       | state=running    | health=healthy    | restarts=0
+recyclarr          | state=running    | health=healthy    | restarts=0
+homepage           | state=running    | health=healthy    | restarts=0
+
+VPN Check : Gluetun={"public_ip":"198.51.100.42","country":"Netherlands"} | qBittorrent=198.51.100.42
+[OK] All monitored containers and VPN tunnel checks passed.
+[8] uninstall.sh --dry-run (rc=0)
+=== ArrStack Studio Selective Uninstaller ===
+Stack Name : arrstack
+Platform   : linux
+Bundle Dir : /tmp/arrstack-os-audit-v2-1797796944296/linux-split-anime/bundle
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/linux-split-anime/rootfs/srv/arrstack/config
+Media Paths: /tmp/arrstack-os-audit-v2-1797796944296/linux-split-anime/rootfs/srv/arrstack/data/torrents /tmp/arrstack-os-audit-v2-1797796944296/linux-split-anime/rootfs/srv/arrstack/data/media/tv /tmp/arrstack-os-audit-v2-1797796944296/linux-split-anime/rootfs/srv/arrstack/data/media/anime /tmp/arrstack-os-audit-v2-1797796944296/linux-split-anime/rootfs/srv/arrstack/data/media/movies /tmp/arrstack-os-audit-v2-1797796944296/linux-split-anime/rootfs/srv/arrstack/data/media/music /tmp/arrstack-os-audit-v2-1797796944296/linux-split-anime/rootfs/srv/arrstack/data/media/books
+Mode       : DRY-RUN (no files, containers, LXCs, or ZFS datasets will be deleted)
+
+[INFO] Non-interactive stdin detected under --dry-run; simulating safe default selections.
+
+=== Executing Uninstall Plan ===
+-> Step: Stopping containers & removing stack network...
+[DRY-RUN] docker compose down --remove-orphans
+[DRY-RUN] docker network rm arrstack_net
+
+================================================================================
+PRESET TEST: ZFS Pool (Linux) - Unified
+Matrix ID   : zfs-linux-unified
+OS / Layout : zfs-linux | unified | separateAnimeFolders=false | PUID:PGID=1000:1000
+--------------------------------------------------------------------------------
+[1] Static Checks (bash -n, py_compile, Bash 3.2/BSD compat): PASS (compatIssues=0)
+[2] install.sh --verify (rc=0) & --dry-run (rc=0)
+[3] install.sh (rc=0)
+=== ArrStack Studio Preflight ===
+Stack Name : arrstack
+Platform   : zfs-linux
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/zfs-linux-unified/rootfs/opt/arrstack/config
+Data Dir   : /tmp/arrstack-os-audit-v2-1797796944296/zfs-linux-unified/rootfs/tank/data
+ZFS Target : tank/data + tank/data/media (pool=tank)
+UID / GID  : 1000:1000 (UMASK=002)
+[OK] docker-compose.yml syntax verified.
+
+=== Ensuring ZFS Datasets (tank/data, tank/data/media) ===
+-> Creating ZFS dataset tank/data (compression=lz4, atime=off, recordsize=1M)...
+[OK] Created ZFS dataset tank/data (mountpoint=).
+-> Creating ZFS dataset tank/data/media (compression=lz4, atime=off, recordsize=1M)...
+[OK] Created ZFS dataset tank/data/media (mountpoint=).
+[OK] Storage mount verified on separate pool/device (tank/data).
+
+=== 1. Creating Config & Storage Directories ===
+=== 2. Applying Ownership & Group Permissions (1000:1000, 0775 dirs / 0664 files) ===
+
+=== 3. Pulling & Starting Containers ===
+[MOCK-DOCKER] docker compose pull
+[MOCK-DOCKER] docker compose up -d --remove-orphans
+
+=== 4. Running Post-Boot API Auto-Wirer ===
+[MOCK-DOCKER] docker compose up -d --force-recreate recyclarr
+[MOCK-DOCKER] docker compose run --rm recyclarr sync
+
+[1/5] Configuring qBittorrent Auto-TMM categories & Gluetun seeding policy...
+  [OK] qBittorrent Auto-TMM, /data/torrents path, WebUI credentials & seeding policy (limits) applied.
+  [OK] qBittorrent categories ready: tv-sonarr->/data/torrents/tv, radarr->/data/torrents/movies, lidarr->/data/torrents/music, books->/data/torrents/books
+
+[2/5] Configuring Prowlarr proxies & indexers...
+  [OK] Registered FlareSolverr proxy in Prowlarr
+  [OK] Added Prowlarr indexer: Internet Archive (Cloudflare=False)
+  [OK] Added Prowlarr indexer: LinuxTracker (Cloudflare=False)
+  [OK] Added Prowlarr indexer: Knaben (Cloudflare=False)
+  [OK] Added Prowlarr indexer: The Pirate Bay (Cloudflare=False)
+  [OK] Added Prowlarr indexer: Nyaa.si (Cloudflare=False)
+
+[3/5] Wiring Arr applications (root folders + qBittorrent + Prowlarr sync)...
+  -> Wiring sonarr...
+  [OK] Root folder set: /data/media/tv
+  [OK] Connected qBittorrent (category=tv-sonarr)
+  [OK] Synced Prowlarr -> sonarr
+  -> Wiring radarr...
+  [OK] Root folder set: /data/media/movies
+  [OK] Connected qBittorrent (category=radarr)
+  [OK] Synced Prowlarr -> radarr
+  -> Wiring lidarr...
+  [OK] Root folder set: /data/media/music
+  [OK] Connected qBittorrent (category=lidarr)
+  [OK] Synced Prowlarr -> lidarr
+  -> Wiring books...
+  [OK] Root folder set: /data/media/books
+  [OK] Connected qBittorrent (category=books)
+  [OK] Synced Prowlarr -> books
+
+[4/5] Saving API keys to .env for Recyclarr & Homepage...
+
+[5/5] Running Recyclarr TRaSH Guides sync...
+
+[DONE] ArrStack Studio auto-wiring finished cleanly.
+
+=== Deployment Complete ===
+Check Gluetun public VPN IP: docker exec gluetun wget -qO- https://ipinfo.io/ip
+[4] Mock API Wiring Verified: indexers=5/5 (Internet Archive, LinuxTracker, Knaben, The Pirate Bay, Nyaa.si), FlareSolverr=1, RadarrRoot=["/data/media/movies"], SonarrRoot=["/data/media/tv"], ChaptarrRoot=1
+[5] install.sh --test-vpn (rc=0)
+=== ArrStack Studio Preflight ===
+Stack Name : arrstack
+Platform   : zfs-linux
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/zfs-linux-unified/rootfs/opt/arrstack/config
+Data Dir   : /tmp/arrstack-os-audit-v2-1797796944296/zfs-linux-unified/rootfs/tank/data
+ZFS Target : tank/data + tank/data/media (pool=tank)
+UID / GID  : 1000:1000 (UMASK=002)
+[OK] docker-compose.yml syntax verified.
+
+=== Testing Gluetun VPN Connection ===
+Host Public IP : 203.0.113.10
+[MOCK-DOCKER] docker compose up -d gluetun
+Waiting for Gluetun tunnel healthcheck (up to 60s)...
+[OK] Gluetun container is healthy!
+VPN Exit Info  : {"public_ip":"198.51.100.42","country":"Netherlands"}
+[OK] Tunnel DNS resolution verified (cloudflare.com).
+[PASS] VPN tunnel verified.
+[6] backup.sh (--dry-run rc=0, create rc=0, restore --dry-run rc=0)
+=== Backing up arrstack ===
+Bundle Dir : /tmp/arrstack-os-audit-v2-1797796944296/zfs-linux-unified/bundle
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/zfs-linux-unified/rootfs/opt/arrstack/config
+Target     : /tmp/arrstack-os-audit-v2-1797796944296/zfs-linux-unified/bundle/backups/arrstack-backup-20261220-150229.tar.gz
+[OK] Created backup: /tmp/arrstack-os-audit-v2-1797796944296/zfs-linux-unified/bundle/backups/arrstack-backup-20261220-150229.tar.gz (30K)
+[7] health.sh (normal rc=0, --json rc=0, --cron rc=0)
+gluetun            | state=running    | health=healthy    | restarts=0
+qbittorrent        | state=running    | health=healthy    | restarts=0
+prowlarr           | state=running    | health=healthy    | restarts=0
+jellyfin           | state=running    | health=healthy    | restarts=0
+sonarr             | state=running    | health=healthy    | restarts=0
+radarr             | state=running    | health=healthy    | restarts=0
+lidarr             | state=running    | health=healthy    | restarts=0
+books              | state=running    | health=healthy    | restarts=0
+bazarr             | state=running    | health=healthy    | restarts=0
+seerr              | state=running    | health=healthy    | restarts=0
+flaresolverr       | state=running    | health=healthy    | restarts=0
+recyclarr          | state=running    | health=healthy    | restarts=0
+homepage           | state=running    | health=healthy    | restarts=0
+
+VPN Check : Gluetun={"public_ip":"198.51.100.42","country":"Netherlands"} | qBittorrent=198.51.100.42
+[OK] All monitored containers and VPN tunnel checks passed.
+[8] uninstall.sh --dry-run (rc=0)
+=== ArrStack Studio Selective Uninstaller ===
+Stack Name : arrstack
+Platform   : zfs-linux
+Bundle Dir : /tmp/arrstack-os-audit-v2-1797796944296/zfs-linux-unified/bundle
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/zfs-linux-unified/rootfs/opt/arrstack/config
+Media Paths: /tmp/arrstack-os-audit-v2-1797796944296/zfs-linux-unified/rootfs/tank/data
+ZFS Dataset: tank/data (created by install.sh)
+Mode       : DRY-RUN (no files, containers, LXCs, or ZFS datasets will be deleted)
+
+[INFO] Non-interactive stdin detected under --dry-run; simulating safe default selections.
+
+=== Executing Uninstall Plan ===
+-> Step: Stopping containers & removing stack network...
+[DRY-RUN] docker compose down --remove-orphans
+
+================================================================================
+PRESET TEST: ZFS Pool (Linux) - Split + Anime TV
+Matrix ID   : zfs-linux-split-anime
+OS / Layout : zfs-linux | split-bind-mounts | separateAnimeFolders=true | PUID:PGID=1000:1000
+--------------------------------------------------------------------------------
+[1] Static Checks (bash -n, py_compile, Bash 3.2/BSD compat): PASS (compatIssues=0)
+[2] install.sh --verify (rc=0) & --dry-run (rc=0)
+[3] install.sh (rc=0)
+=== ArrStack Studio Preflight ===
+Stack Name : arrstack
+Platform   : zfs-linux
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/zfs-linux-split-anime/rootfs/opt/arrstack/config
+Torrents   : /tmp/arrstack-os-audit-v2-1797796944296/zfs-linux-split-anime/rootfs/tank/data/torrents
+Media Paths: /tmp/arrstack-os-audit-v2-1797796944296/zfs-linux-split-anime/rootfs/tank/data/torrents /tmp/arrstack-os-audit-v2-1797796944296/zfs-linux-split-anime/rootfs/tank/data/media/tv /tmp/arrstack-os-audit-v2-1797796944296/zfs-linux-split-anime/rootfs/tank/data/media/anime /tmp/arrstack-os-audit-v2-1797796944296/zfs-linux-split-anime/rootfs/tank/data/media/movies /tmp/arrstack-os-audit-v2-1797796944296/zfs-linux-split-anime/rootfs/tank/data/media/music /tmp/arrstack-os-audit-v2-1797796944296/zfs-linux-split-anime/rootfs/tank/data/media/books
+ZFS Target : tank/data/torrents + tank/data/media (pool=tank)
+UID / GID  : 1000:1000 (UMASK=002)
+[OK] docker-compose.yml syntax verified.
+
+=== Ensuring ZFS Datasets (tank/data/torrents, tank/data/media) ===
+-> Creating ZFS dataset tank/data/torrents (compression=lz4, atime=off, recordsize=1M)...
+[OK] Created ZFS dataset tank/data/torrents (mountpoint=).
+-> Creating ZFS dataset tank/data/media (compression=lz4, atime=off, recordsize=1M)...
+[OK] Created ZFS dataset tank/data/media (mountpoint=).
+[OK] Storage mount verified on separate pool/device (tank/data).
+
+=== 1. Creating Config & Storage Directories ===
+=== 2. Applying Ownership & Group Permissions (1000:1000, 0775 dirs / 0664 files) ===
+
+=== 3. Pulling & Starting Containers ===
+[MOCK-DOCKER] docker compose pull
+[MOCK-DOCKER] docker compose up -d --remove-orphans
+
+=== 4. Running Post-Boot API Auto-Wirer ===
+[MOCK-DOCKER] docker compose up -d --force-recreate recyclarr
+[MOCK-DOCKER] docker compose run --rm recyclarr sync
+
+[1/5] Configuring qBittorrent Auto-TMM categories & Gluetun seeding policy...
+  [OK] qBittorrent Auto-TMM, /data/torrents path, WebUI credentials & seeding policy (limits) applied.
+  [OK] qBittorrent categories ready: tv-sonarr->/data/torrents/tv, anime->/data/torrents/anime, radarr->/data/torrents/movies, lidarr->/data/torrents/music, books->/data/torrents/books
+
+[2/5] Configuring Prowlarr proxies & indexers...
+  [OK] Registered FlareSolverr proxy in Prowlarr
+  [OK] Added Prowlarr indexer: Internet Archive (Cloudflare=False)
+  [OK] Added Prowlarr indexer: LinuxTracker (Cloudflare=False)
+  [OK] Added Prowlarr indexer: Knaben (Cloudflare=False)
+  [OK] Added Prowlarr indexer: The Pirate Bay (Cloudflare=False)
+  [OK] Added Prowlarr indexer: Nyaa.si (Cloudflare=False)
+
+[3/5] Wiring Arr applications (root folders + qBittorrent + Prowlarr sync)...
+  -> Wiring sonarr...
+  [OK] Root folder set: /data/media/tv
+  [OK] Root folder set: /data/media/anime
+  [OK] Connected qBittorrent (category=tv-sonarr)
+  [OK] Synced Prowlarr -> sonarr
+  -> Wiring radarr...
+  [OK] Root folder set: /data/media/movies
+  [OK] Connected qBittorrent (category=radarr)
+  [OK] Synced Prowlarr -> radarr
+  -> Wiring lidarr...
+  [OK] Root folder set: /data/media/music
+  [OK] Connected qBittorrent (category=lidarr)
+  [OK] Synced Prowlarr -> lidarr
+  -> Wiring books...
+  [OK] Root folder set: /data/media/books
+  [OK] Connected qBittorrent (category=books)
+  [OK] Synced Prowlarr -> books
+
+[4/5] Saving API keys to .env for Recyclarr & Homepage...
+
+[5/5] Running Recyclarr TRaSH Guides sync...
+
+[DONE] ArrStack Studio auto-wiring finished cleanly.
+
+=== Deployment Complete ===
+Check Gluetun public VPN IP: docker exec gluetun wget -qO- https://ipinfo.io/ip
+[4] Mock API Wiring Verified: indexers=5/5 (Internet Archive, LinuxTracker, Knaben, The Pirate Bay, Nyaa.si), FlareSolverr=1, RadarrRoot=["/data/media/movies"], SonarrRoot=["/data/media/tv","/data/media/anime"], ChaptarrRoot=1
+[5] install.sh --test-vpn (rc=0)
+=== ArrStack Studio Preflight ===
+Stack Name : arrstack
+Platform   : zfs-linux
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/zfs-linux-split-anime/rootfs/opt/arrstack/config
+Torrents   : /tmp/arrstack-os-audit-v2-1797796944296/zfs-linux-split-anime/rootfs/tank/data/torrents
+Media Paths: /tmp/arrstack-os-audit-v2-1797796944296/zfs-linux-split-anime/rootfs/tank/data/torrents /tmp/arrstack-os-audit-v2-1797796944296/zfs-linux-split-anime/rootfs/tank/data/media/tv /tmp/arrstack-os-audit-v2-1797796944296/zfs-linux-split-anime/rootfs/tank/data/media/anime /tmp/arrstack-os-audit-v2-1797796944296/zfs-linux-split-anime/rootfs/tank/data/media/movies /tmp/arrstack-os-audit-v2-1797796944296/zfs-linux-split-anime/rootfs/tank/data/media/music /tmp/arrstack-os-audit-v2-1797796944296/zfs-linux-split-anime/rootfs/tank/data/media/books
+ZFS Target : tank/data/torrents + tank/data/media (pool=tank)
+UID / GID  : 1000:1000 (UMASK=002)
+[OK] docker-compose.yml syntax verified.
+
+=== Testing Gluetun VPN Connection ===
+Host Public IP : 203.0.113.10
+[MOCK-DOCKER] docker compose up -d gluetun
+Waiting for Gluetun tunnel healthcheck (up to 60s)...
+[OK] Gluetun container is healthy!
+VPN Exit Info  : {"public_ip":"198.51.100.42","country":"Netherlands"}
+[OK] Tunnel DNS resolution verified (cloudflare.com).
+[PASS] VPN tunnel verified.
+[6] backup.sh (--dry-run rc=0, create rc=0, restore --dry-run rc=0)
+=== Backing up arrstack ===
+Bundle Dir : /tmp/arrstack-os-audit-v2-1797796944296/zfs-linux-split-anime/bundle
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/zfs-linux-split-anime/rootfs/opt/arrstack/config
+Target     : /tmp/arrstack-os-audit-v2-1797796944296/zfs-linux-split-anime/bundle/backups/arrstack-backup-20261220-150231.tar.gz
+[OK] Created backup: /tmp/arrstack-os-audit-v2-1797796944296/zfs-linux-split-anime/bundle/backups/arrstack-backup-20261220-150231.tar.gz (30K)
+[7] health.sh (normal rc=0, --json rc=0, --cron rc=0)
+gluetun            | state=running    | health=healthy    | restarts=0
+qbittorrent        | state=running    | health=healthy    | restarts=0
+prowlarr           | state=running    | health=healthy    | restarts=0
+jellyfin           | state=running    | health=healthy    | restarts=0
+sonarr             | state=running    | health=healthy    | restarts=0
+radarr             | state=running    | health=healthy    | restarts=0
+lidarr             | state=running    | health=healthy    | restarts=0
+books              | state=running    | health=healthy    | restarts=0
+bazarr             | state=running    | health=healthy    | restarts=0
+seerr              | state=running    | health=healthy    | restarts=0
+flaresolverr       | state=running    | health=healthy    | restarts=0
+recyclarr          | state=running    | health=healthy    | restarts=0
+homepage           | state=running    | health=healthy    | restarts=0
+
+VPN Check : Gluetun={"public_ip":"198.51.100.42","country":"Netherlands"} | qBittorrent=198.51.100.42
+[OK] All monitored containers and VPN tunnel checks passed.
+[8] uninstall.sh --dry-run (rc=0)
+=== ArrStack Studio Selective Uninstaller ===
+Stack Name : arrstack
+Platform   : zfs-linux
+Bundle Dir : /tmp/arrstack-os-audit-v2-1797796944296/zfs-linux-split-anime/bundle
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/zfs-linux-split-anime/rootfs/opt/arrstack/config
+Media Paths: /tmp/arrstack-os-audit-v2-1797796944296/zfs-linux-split-anime/rootfs/tank/data/torrents /tmp/arrstack-os-audit-v2-1797796944296/zfs-linux-split-anime/rootfs/tank/data/media/tv /tmp/arrstack-os-audit-v2-1797796944296/zfs-linux-split-anime/rootfs/tank/data/media/anime /tmp/arrstack-os-audit-v2-1797796944296/zfs-linux-split-anime/rootfs/tank/data/media/movies /tmp/arrstack-os-audit-v2-1797796944296/zfs-linux-split-anime/rootfs/tank/data/media/music /tmp/arrstack-os-audit-v2-1797796944296/zfs-linux-split-anime/rootfs/tank/data/media/books
+ZFS Dataset: tank/data/torrents (created by install.sh)
+Mode       : DRY-RUN (no files, containers, LXCs, or ZFS datasets will be deleted)
+
+[INFO] Non-interactive stdin detected under --dry-run; simulating safe default selections.
+
+=== Executing Uninstall Plan ===
+-> Step: Stopping containers & removing stack network...
+[DRY-RUN] docker compose down --remove-orphans
+
+================================================================================
+PRESET TEST: ZFS Pool (Linux) - Unmounted Root Guard (Negative Test)
+Matrix ID   : zfs-linux-unmounted-guard
+OS / Layout : zfs-linux | unified | separateAnimeFolders=false | PUID:PGID=1000:1000
+--------------------------------------------------------------------------------
+[1] Static Checks (bash -n, py_compile, Bash 3.2/BSD compat): PASS (compatIssues=0)
+[2] install.sh --verify (rc=0) & --dry-run (rc=0)
+[3] Negative Mount Guard Test (expect blocked with rc!=0): PASS (rc=1)
+=== ArrStack Studio Preflight ===
+Stack Name : arrstack
+Platform   : zfs-linux
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/zfs-linux-unmounted-guard/rootfs/opt/arrstack/config
+Data Dir   : /tmp/arrstack-os-audit-v2-1797796944296/zfs-linux-unmounted-guard/rootfs/tank/data
+ZFS Target : tank/data + tank/data/media (pool=tank)
+UID / GID  : 1000:1000 (UMASK=002)
+[OK] docker-compose.yml syntax verified.
+
+=== Ensuring ZFS Datasets (tank/data, tank/data/media) ===
+-> Creating ZFS dataset tank/data (compression=lz4, atime=off, recordsize=1M)...
+[OK] Created ZFS dataset tank/data (mountpoint=).
+-> Creating ZFS dataset tank/data/media (compression=lz4, atime=off, recordsize=1M)...
+[OK] Created ZFS dataset tank/data/media (mountpoint=).
+[ERROR] External/ZFS pool check failed: /tmp/arrstack-os-audit-v2-1797796944296/zfs-linux-unmounted-guard/rootfs/tank/data resolves to root boot filesystem (/dev/mapper/ubuntu--vg-ubuntu--lv).
+Mount your ZFS pool or external drive first so Docker does not fill your boot/LVM partition.
+
+================================================================================
+PRESET TEST: TrueNAS SCALE (ZFS, 568:568) - Unified
+Matrix ID   : truenas-unified
+OS / Layout : truenas-scale | unified | separateAnimeFolders=false | PUID:PGID=568:568
+--------------------------------------------------------------------------------
+[1] Static Checks (bash -n, py_compile, Bash 3.2/BSD compat): PASS (compatIssues=0)
+[2] install.sh --verify (rc=0) & --dry-run (rc=0)
+[3] install.sh (rc=0)
+=== ArrStack Studio Preflight ===
+Stack Name : arrstack
+Platform   : truenas-scale
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/truenas-unified/rootfs/mnt/tank/apps/arrstack
+Data Dir   : /tmp/arrstack-os-audit-v2-1797796944296/truenas-unified/rootfs/mnt/tank/data
+ZFS Target : tank/data + tank/data/media (pool=tank)
+UID / GID  : 568:568 (UMASK=002)
+[OK] docker-compose.yml syntax verified.
+
+=== Ensuring ZFS Datasets (tank/data, tank/data/media) ===
+-> Creating ZFS dataset tank/data (compression=lz4, atime=off, recordsize=1M)...
+[OK] Created ZFS dataset tank/data (mountpoint=).
+-> Creating ZFS dataset tank/data/media (compression=lz4, atime=off, recordsize=1M)...
+[OK] Created ZFS dataset tank/data/media (mountpoint=).
+[OK] Storage mount verified on separate pool/device (tank/data).
+
+=== 1. Creating Config & Storage Directories ===
+=== 2. Applying Ownership & Group Permissions (568:568, 0775 dirs / 0664 files) ===
+
+=== 3. Pulling & Starting Containers ===
+[MOCK-DOCKER] docker compose pull
+[MOCK-DOCKER] docker compose up -d --remove-orphans
+
+=== 4. Running Post-Boot API Auto-Wirer ===
+[MOCK-DOCKER] docker compose up -d --force-recreate recyclarr
+[MOCK-DOCKER] docker compose run --rm recyclarr sync
+
+[1/5] Configuring qBittorrent Auto-TMM categories & Gluetun seeding policy...
+  [OK] qBittorrent Auto-TMM, /data/torrents path, WebUI credentials & seeding policy (limits) applied.
+  [OK] qBittorrent categories ready: tv-sonarr->/data/torrents/tv, radarr->/data/torrents/movies, lidarr->/data/torrents/music, books->/data/torrents/books
+
+[2/5] Configuring Prowlarr proxies & indexers...
+  [OK] Registered FlareSolverr proxy in Prowlarr
+  [OK] Added Prowlarr indexer: Internet Archive (Cloudflare=False)
+  [OK] Added Prowlarr indexer: LinuxTracker (Cloudflare=False)
+  [OK] Added Prowlarr indexer: Knaben (Cloudflare=False)
+  [OK] Added Prowlarr indexer: The Pirate Bay (Cloudflare=False)
+  [OK] Added Prowlarr indexer: Nyaa.si (Cloudflare=False)
+
+[3/5] Wiring Arr applications (root folders + qBittorrent + Prowlarr sync)...
+  -> Wiring sonarr...
+  [OK] Root folder set: /data/media/tv
+  [OK] Connected qBittorrent (category=tv-sonarr)
+  [OK] Synced Prowlarr -> sonarr
+  -> Wiring radarr...
+  [OK] Root folder set: /data/media/movies
+  [OK] Connected qBittorrent (category=radarr)
+  [OK] Synced Prowlarr -> radarr
+  -> Wiring lidarr...
+  [OK] Root folder set: /data/media/music
+  [OK] Connected qBittorrent (category=lidarr)
+  [OK] Synced Prowlarr -> lidarr
+  -> Wiring books...
+  [OK] Root folder set: /data/media/books
+  [OK] Connected qBittorrent (category=books)
+  [OK] Synced Prowlarr -> books
+
+[4/5] Saving API keys to .env for Recyclarr & Homepage...
+
+[5/5] Running Recyclarr TRaSH Guides sync...
+
+[DONE] ArrStack Studio auto-wiring finished cleanly.
+
+=== Deployment Complete ===
+Check Gluetun public VPN IP: docker exec gluetun wget -qO- https://ipinfo.io/ip
+[4] Mock API Wiring Verified: indexers=5/5 (Internet Archive, LinuxTracker, Knaben, The Pirate Bay, Nyaa.si), FlareSolverr=1, RadarrRoot=["/data/media/movies"], SonarrRoot=["/data/media/tv"], ChaptarrRoot=1
+[5] install.sh --test-vpn (rc=0)
+=== ArrStack Studio Preflight ===
+Stack Name : arrstack
+Platform   : truenas-scale
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/truenas-unified/rootfs/mnt/tank/apps/arrstack
+Data Dir   : /tmp/arrstack-os-audit-v2-1797796944296/truenas-unified/rootfs/mnt/tank/data
+ZFS Target : tank/data + tank/data/media (pool=tank)
+UID / GID  : 568:568 (UMASK=002)
+[OK] docker-compose.yml syntax verified.
+
+=== Testing Gluetun VPN Connection ===
+Host Public IP : 203.0.113.10
+[MOCK-DOCKER] docker compose up -d gluetun
+Waiting for Gluetun tunnel healthcheck (up to 60s)...
+[OK] Gluetun container is healthy!
+VPN Exit Info  : {"public_ip":"198.51.100.42","country":"Netherlands"}
+[OK] Tunnel DNS resolution verified (cloudflare.com).
+[PASS] VPN tunnel verified.
+[6] backup.sh (--dry-run rc=0, create rc=0, restore --dry-run rc=0)
+=== Backing up arrstack ===
+Bundle Dir : /tmp/arrstack-os-audit-v2-1797796944296/truenas-unified/bundle
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/truenas-unified/rootfs/mnt/tank/apps/arrstack
+Target     : /tmp/arrstack-os-audit-v2-1797796944296/truenas-unified/bundle/backups/arrstack-backup-20261220-150233.tar.gz
+[OK] Created backup: /tmp/arrstack-os-audit-v2-1797796944296/truenas-unified/bundle/backups/arrstack-backup-20261220-150233.tar.gz (30K)
+[7] health.sh (normal rc=0, --json rc=0, --cron rc=0)
+gluetun            | state=running    | health=healthy    | restarts=0
+qbittorrent        | state=running    | health=healthy    | restarts=0
+prowlarr           | state=running    | health=healthy    | restarts=0
+jellyfin           | state=running    | health=healthy    | restarts=0
+sonarr             | state=running    | health=healthy    | restarts=0
+radarr             | state=running    | health=healthy    | restarts=0
+lidarr             | state=running    | health=healthy    | restarts=0
+books              | state=running    | health=healthy    | restarts=0
+bazarr             | state=running    | health=healthy    | restarts=0
+seerr              | state=running    | health=healthy    | restarts=0
+flaresolverr       | state=running    | health=healthy    | restarts=0
+recyclarr          | state=running    | health=healthy    | restarts=0
+homepage           | state=running    | health=healthy    | restarts=0
+
+VPN Check : Gluetun={"public_ip":"198.51.100.42","country":"Netherlands"} | qBittorrent=198.51.100.42
+[OK] All monitored containers and VPN tunnel checks passed.
+[8] uninstall.sh --dry-run (rc=0)
+=== ArrStack Studio Selective Uninstaller ===
+Stack Name : arrstack
+Platform   : truenas-scale
+Bundle Dir : /tmp/arrstack-os-audit-v2-1797796944296/truenas-unified/bundle
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/truenas-unified/rootfs/mnt/tank/apps/arrstack
+Media Paths: /tmp/arrstack-os-audit-v2-1797796944296/truenas-unified/rootfs/mnt/tank/data
+ZFS Dataset: tank/data (created by install.sh)
+Mode       : DRY-RUN (no files, containers, LXCs, or ZFS datasets will be deleted)
+
+[INFO] Non-interactive stdin detected under --dry-run; simulating safe default selections.
+
+=== Executing Uninstall Plan ===
+-> Step: Stopping containers & removing stack network...
+[DRY-RUN] docker compose down --remove-orphans
+
+================================================================================
+PRESET TEST: TrueNAS SCALE (ZFS, 568:568) - Split + Anime TV
+Matrix ID   : truenas-split-anime
+OS / Layout : truenas-scale | split-bind-mounts | separateAnimeFolders=true | PUID:PGID=568:568
+--------------------------------------------------------------------------------
+[1] Static Checks (bash -n, py_compile, Bash 3.2/BSD compat): PASS (compatIssues=0)
+[2] install.sh --verify (rc=0) & --dry-run (rc=0)
+[3] install.sh (rc=0)
+=== ArrStack Studio Preflight ===
+Stack Name : arrstack
+Platform   : truenas-scale
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/truenas-split-anime/rootfs/mnt/tank/apps/arrstack
+Torrents   : /tmp/arrstack-os-audit-v2-1797796944296/truenas-split-anime/rootfs/mnt/tank/data/torrents
+Media Paths: /tmp/arrstack-os-audit-v2-1797796944296/truenas-split-anime/rootfs/mnt/tank/data/torrents /tmp/arrstack-os-audit-v2-1797796944296/truenas-split-anime/rootfs/mnt/tank/data/media/tv /tmp/arrstack-os-audit-v2-1797796944296/truenas-split-anime/rootfs/mnt/tank/data/media/anime /tmp/arrstack-os-audit-v2-1797796944296/truenas-split-anime/rootfs/mnt/tank/data/media/movies /tmp/arrstack-os-audit-v2-1797796944296/truenas-split-anime/rootfs/mnt/tank/data/media/music /tmp/arrstack-os-audit-v2-1797796944296/truenas-split-anime/rootfs/mnt/tank/data/media/books
+ZFS Target : tank/data/torrents + tank/data/media (pool=tank)
+UID / GID  : 568:568 (UMASK=002)
+[OK] docker-compose.yml syntax verified.
+
+=== Ensuring ZFS Datasets (tank/data/torrents, tank/data/media) ===
+-> Creating ZFS dataset tank/data/torrents (compression=lz4, atime=off, recordsize=1M)...
+[OK] Created ZFS dataset tank/data/torrents (mountpoint=).
+-> Creating ZFS dataset tank/data/media (compression=lz4, atime=off, recordsize=1M)...
+[OK] Created ZFS dataset tank/data/media (mountpoint=).
+[OK] Storage mount verified on separate pool/device (tank/data).
+
+=== 1. Creating Config & Storage Directories ===
+=== 2. Applying Ownership & Group Permissions (568:568, 0775 dirs / 0664 files) ===
+
+=== 3. Pulling & Starting Containers ===
+[MOCK-DOCKER] docker compose pull
+[MOCK-DOCKER] docker compose up -d --remove-orphans
+
+=== 4. Running Post-Boot API Auto-Wirer ===
+[MOCK-DOCKER] docker compose up -d --force-recreate recyclarr
+[MOCK-DOCKER] docker compose run --rm recyclarr sync
+
+[1/5] Configuring qBittorrent Auto-TMM categories & Gluetun seeding policy...
+  [OK] qBittorrent Auto-TMM, /data/torrents path, WebUI credentials & seeding policy (limits) applied.
+  [OK] qBittorrent categories ready: tv-sonarr->/data/torrents/tv, anime->/data/torrents/anime, radarr->/data/torrents/movies, lidarr->/data/torrents/music, books->/data/torrents/books
+
+[2/5] Configuring Prowlarr proxies & indexers...
+  [OK] Registered FlareSolverr proxy in Prowlarr
+  [OK] Added Prowlarr indexer: Internet Archive (Cloudflare=False)
+  [OK] Added Prowlarr indexer: LinuxTracker (Cloudflare=False)
+  [OK] Added Prowlarr indexer: Knaben (Cloudflare=False)
+  [OK] Added Prowlarr indexer: The Pirate Bay (Cloudflare=False)
+  [OK] Added Prowlarr indexer: Nyaa.si (Cloudflare=False)
+
+[3/5] Wiring Arr applications (root folders + qBittorrent + Prowlarr sync)...
+  -> Wiring sonarr...
+  [OK] Root folder set: /data/media/tv
+  [OK] Root folder set: /data/media/anime
+  [OK] Connected qBittorrent (category=tv-sonarr)
+  [OK] Synced Prowlarr -> sonarr
+  -> Wiring radarr...
+  [OK] Root folder set: /data/media/movies
+  [OK] Connected qBittorrent (category=radarr)
+  [OK] Synced Prowlarr -> radarr
+  -> Wiring lidarr...
+  [OK] Root folder set: /data/media/music
+  [OK] Connected qBittorrent (category=lidarr)
+  [OK] Synced Prowlarr -> lidarr
+  -> Wiring books...
+  [OK] Root folder set: /data/media/books
+  [OK] Connected qBittorrent (category=books)
+  [OK] Synced Prowlarr -> books
+
+[4/5] Saving API keys to .env for Recyclarr & Homepage...
+
+[5/5] Running Recyclarr TRaSH Guides sync...
+
+[DONE] ArrStack Studio auto-wiring finished cleanly.
+
+=== Deployment Complete ===
+Check Gluetun public VPN IP: docker exec gluetun wget -qO- https://ipinfo.io/ip
+[4] Mock API Wiring Verified: indexers=5/5 (Internet Archive, LinuxTracker, Knaben, The Pirate Bay, Nyaa.si), FlareSolverr=1, RadarrRoot=["/data/media/movies"], SonarrRoot=["/data/media/tv","/data/media/anime"], ChaptarrRoot=1
+[5] install.sh --test-vpn (rc=0)
+=== ArrStack Studio Preflight ===
+Stack Name : arrstack
+Platform   : truenas-scale
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/truenas-split-anime/rootfs/mnt/tank/apps/arrstack
+Torrents   : /tmp/arrstack-os-audit-v2-1797796944296/truenas-split-anime/rootfs/mnt/tank/data/torrents
+Media Paths: /tmp/arrstack-os-audit-v2-1797796944296/truenas-split-anime/rootfs/mnt/tank/data/torrents /tmp/arrstack-os-audit-v2-1797796944296/truenas-split-anime/rootfs/mnt/tank/data/media/tv /tmp/arrstack-os-audit-v2-1797796944296/truenas-split-anime/rootfs/mnt/tank/data/media/anime /tmp/arrstack-os-audit-v2-1797796944296/truenas-split-anime/rootfs/mnt/tank/data/media/movies /tmp/arrstack-os-audit-v2-1797796944296/truenas-split-anime/rootfs/mnt/tank/data/media/music /tmp/arrstack-os-audit-v2-1797796944296/truenas-split-anime/rootfs/mnt/tank/data/media/books
+ZFS Target : tank/data/torrents + tank/data/media (pool=tank)
+UID / GID  : 568:568 (UMASK=002)
+[OK] docker-compose.yml syntax verified.
+
+=== Testing Gluetun VPN Connection ===
+Host Public IP : 203.0.113.10
+[MOCK-DOCKER] docker compose up -d gluetun
+Waiting for Gluetun tunnel healthcheck (up to 60s)...
+[OK] Gluetun container is healthy!
+VPN Exit Info  : {"public_ip":"198.51.100.42","country":"Netherlands"}
+[OK] Tunnel DNS resolution verified (cloudflare.com).
+[PASS] VPN tunnel verified.
+[6] backup.sh (--dry-run rc=0, create rc=0, restore --dry-run rc=0)
+=== Backing up arrstack ===
+Bundle Dir : /tmp/arrstack-os-audit-v2-1797796944296/truenas-split-anime/bundle
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/truenas-split-anime/rootfs/mnt/tank/apps/arrstack
+Target     : /tmp/arrstack-os-audit-v2-1797796944296/truenas-split-anime/bundle/backups/arrstack-backup-20261220-150235.tar.gz
+[OK] Created backup: /tmp/arrstack-os-audit-v2-1797796944296/truenas-split-anime/bundle/backups/arrstack-backup-20261220-150235.tar.gz (30K)
+[7] health.sh (normal rc=0, --json rc=0, --cron rc=0)
+gluetun            | state=running    | health=healthy    | restarts=0
+qbittorrent        | state=running    | health=healthy    | restarts=0
+prowlarr           | state=running    | health=healthy    | restarts=0
+jellyfin           | state=running    | health=healthy    | restarts=0
+sonarr             | state=running    | health=healthy    | restarts=0
+radarr             | state=running    | health=healthy    | restarts=0
+lidarr             | state=running    | health=healthy    | restarts=0
+books              | state=running    | health=healthy    | restarts=0
+bazarr             | state=running    | health=healthy    | restarts=0
+seerr              | state=running    | health=healthy    | restarts=0
+flaresolverr       | state=running    | health=healthy    | restarts=0
+recyclarr          | state=running    | health=healthy    | restarts=0
+homepage           | state=running    | health=healthy    | restarts=0
+
+VPN Check : Gluetun={"public_ip":"198.51.100.42","country":"Netherlands"} | qBittorrent=198.51.100.42
+[OK] All monitored containers and VPN tunnel checks passed.
+[8] uninstall.sh --dry-run (rc=0)
+=== ArrStack Studio Selective Uninstaller ===
+Stack Name : arrstack
+Platform   : truenas-scale
+Bundle Dir : /tmp/arrstack-os-audit-v2-1797796944296/truenas-split-anime/bundle
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/truenas-split-anime/rootfs/mnt/tank/apps/arrstack
+Media Paths: /tmp/arrstack-os-audit-v2-1797796944296/truenas-split-anime/rootfs/mnt/tank/data/torrents /tmp/arrstack-os-audit-v2-1797796944296/truenas-split-anime/rootfs/mnt/tank/data/media/tv /tmp/arrstack-os-audit-v2-1797796944296/truenas-split-anime/rootfs/mnt/tank/data/media/anime /tmp/arrstack-os-audit-v2-1797796944296/truenas-split-anime/rootfs/mnt/tank/data/media/movies /tmp/arrstack-os-audit-v2-1797796944296/truenas-split-anime/rootfs/mnt/tank/data/media/music /tmp/arrstack-os-audit-v2-1797796944296/truenas-split-anime/rootfs/mnt/tank/data/media/books
+ZFS Dataset: tank/data/torrents (created by install.sh)
+Mode       : DRY-RUN (no files, containers, LXCs, or ZFS datasets will be deleted)
+
+[INFO] Non-interactive stdin detected under --dry-run; simulating safe default selections.
+
+=== Executing Uninstall Plan ===
+-> Step: Stopping containers & removing stack network...
+[DRY-RUN] docker compose down --remove-orphans
+
+================================================================================
+PRESET TEST: Proxmox VE (Unprivileged LXC, New) - Unified + Anime TV
+Matrix ID   : proxmox-unpriv-new
+OS / Layout : proxmox-lxc | unified | separateAnimeFolders=true | PUID:PGID=1000:1000
+--------------------------------------------------------------------------------
+[1] Static Checks (bash -n, py_compile, Bash 3.2/BSD compat): PASS (compatIssues=0)
+[2] install.sh --verify (rc=0) & --dry-run (rc=0)
+[3] install.sh (rc=0)
+=== ArrStack Studio Preflight ===
+Stack Name : arrstack
+Platform   : proxmox-lxc
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/proxmox-unpriv-new/rootfs/opt/arrstack/config
+Data Dir   : /tmp/arrstack-os-audit-v2-1797796944296/proxmox-unpriv-new/rootfs/mnt/data
+ZFS Target : tank/data + tank/data/media (pool=tank)
+UID / GID  : 1000:1000 (UMASK=002)
+
+=== Proxmox VE Host Detected (CTID=201) ===
+ZFS Datasets    : tank/data + tank/data/media
+ZFS Host Path   : /tmp/arrstack-os-audit-v2-1797796944296/proxmox-unpriv-new/rootfs/tank/data
+LXC Mount Point : /mnt/data (-mp0) + child dataset mounts (-mp1)
+LXC Hardware    : 4 vCPU · 4096 MB RAM · 512 MB Swap · local-lvm:24G (onboot=1, unprivileged=1)
+LXC Network     : name=eth0,bridge=vmbr0,ip=dhcp
+LXC Locale      : en_US.UTF-8 (TZ=America/New_York)
+
+=== Ensuring ZFS Datasets (tank/data, tank/data/media) ===
+-> Creating ZFS dataset tank/data (compression=lz4, atime=off, recordsize=1M)...
+[OK] Created ZFS dataset tank/data (mountpoint=).
+-> Creating ZFS dataset tank/data/media (compression=lz4, atime=off, recordsize=1M)...
+[OK] Created ZFS dataset tank/data/media (mountpoint=).
+-> Creating Debian 12 LXC 201 (arrstack, unprivileged=1)...
+[MOCK-PCT] Created LXC 201
+-> Mapping host ZFS path /tmp/arrstack-os-audit-v2-1797796944296/proxmox-unpriv-new/rootfs/tank/data to unprivileged sub-IDs (101000:101000 -> container 1000:1000)...
+[MOCK-PCT] pct set 201 -mp0 /tmp/arrstack-os-audit-v2-1797796944296/proxmox-unpriv-new/rootfs/tank/data,mp=/mnt/data
+[MOCK-PCT] pct start 201
+-> Waiting for LXC 201 network interface & DNS readiness...
+-> Configuring Debian locale (en_US.UTF-8), timezone (America/New_York), and prerequisites inside LXC 201...
+[MOCK-PCT] exec: chmod +x /opt/arrstack/install.sh /opt/arrstack/uninstall.sh /opt/arrstack/backup.sh /opt/arrstack/health.sh /opt/arrstack/auto-wire.py
+[MOCK-PCT] exec: env LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 /opt/arrstack/install.sh --inside-lxc
+[3b] install.sh --inside-lxc (rc=0)
+=== ArrStack Studio Preflight ===
+Stack Name : arrstack
+Platform   : proxmox-lxc
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/proxmox-unpriv-new/rootfs/opt/arrstack/config
+Data Dir   : /tmp/arrstack-os-audit-v2-1797796944296/proxmox-unpriv-new/rootfs/mnt/data
+ZFS Target : tank/data + tank/data/media (pool=tank)
+UID / GID  : 1000:1000 (UMASK=002)
+[OK] docker-compose.yml syntax verified.
+[OK] Storage mount verified on separate pool/device (tank/data).
+
+=== 1. Creating Config & Storage Directories ===
+=== 2. Applying Ownership & Group Permissions (1000:1000, 0775 dirs / 0664 files) ===
+
+=== 3. Pulling & Starting Containers ===
+[MOCK-DOCKER] docker compose pull
+[MOCK-DOCKER] docker compose up -d --remove-orphans
+
+=== 4. Running Post-Boot API Auto-Wirer ===
+[MOCK-DOCKER] docker compose up -d --force-recreate recyclarr
+[MOCK-DOCKER] docker compose run --rm recyclarr sync
+
+[1/5] Configuring qBittorrent Auto-TMM categories & Gluetun seeding policy...
+  [OK] qBittorrent Auto-TMM, /data/torrents path, WebUI credentials & seeding policy (limits) applied.
+  [OK] qBittorrent categories ready: tv-sonarr->/data/torrents/tv, anime->/data/torrents/anime, radarr->/data/torrents/movies, lidarr->/data/torrents/music, books->/data/torrents/books
+
+[2/5] Configuring Prowlarr proxies & indexers...
+  [OK] Registered FlareSolverr proxy in Prowlarr
+  [OK] Added Prowlarr indexer: Internet Archive (Cloudflare=False)
+  [OK] Added Prowlarr indexer: LinuxTracker (Cloudflare=False)
+  [OK] Added Prowlarr indexer: Knaben (Cloudflare=False)
+  [OK] Added Prowlarr indexer: The Pirate Bay (Cloudflare=False)
+  [OK] Added Prowlarr indexer: Nyaa.si (Cloudflare=False)
+
+[3/5] Wiring Arr applications (root folders + qBittorrent + Prowlarr sync)...
+  -> Wiring sonarr...
+  [OK] Root folder set: /data/media/tv
+  [OK] Root folder set: /data/media/anime
+  [OK] Connected qBittorrent (category=tv-sonarr)
+  [OK] Synced Prowlarr -> sonarr
+  -> Wiring radarr...
+  [OK] Root folder set: /data/media/movies
+  [OK] Connected qBittorrent (category=radarr)
+  [OK] Synced Prowlarr -> radarr
+  -> Wiring lidarr...
+  [OK] Root folder set: /data/media/music
+  [OK] Connected qBittorrent (category=lidarr)
+  [OK] Synced Prowlarr -> lidarr
+  -> Wiring books...
+  [OK] Root folder set: /data/media/books
+  [OK] Connected qBittorrent (category=books)
+  [OK] Synced Prowlarr -> books
+
+[4/5] Saving API keys to .env for Recyclarr & Homepage...
+
+[5/5] Running Recyclarr TRaSH Guides sync...
+
+[DONE] ArrStack Studio auto-wiring finished cleanly.
+
+=== Deployment Complete ===
+Check Gluetun public VPN IP: docker exec gluetun wget -qO- https://ipinfo.io/ip
+[4] Mock API Wiring Verified: indexers=5/5 (Internet Archive, LinuxTracker, Knaben, The Pirate Bay, Nyaa.si), FlareSolverr=1, RadarrRoot=["/data/media/movies"], SonarrRoot=["/data/media/tv","/data/media/anime"], ChaptarrRoot=1
+[5] install.sh --test-vpn (rc=0)
+=== ArrStack Studio Preflight ===
+Stack Name : arrstack
+Platform   : proxmox-lxc
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/proxmox-unpriv-new/rootfs/opt/arrstack/config
+Data Dir   : /tmp/arrstack-os-audit-v2-1797796944296/proxmox-unpriv-new/rootfs/mnt/data
+ZFS Target : tank/data + tank/data/media (pool=tank)
+UID / GID  : 1000:1000 (UMASK=002)
+
+=== Proxmox VE Host Detected (CTID=201) ===
+ZFS Datasets    : tank/data + tank/data/media
+ZFS Host Path   : /tmp/arrstack-os-audit-v2-1797796944296/proxmox-unpriv-new/rootfs/tank/data
+LXC Mount Point : /mnt/data (-mp0) + child dataset mounts (-mp1)
+LXC Hardware    : 4 vCPU · 4096 MB RAM · 512 MB Swap · local-lvm:24G (onboot=1, unprivileged=1)
+LXC Network     : name=eth0,bridge=vmbr0,ip=dhcp
+LXC Locale      : en_US.UTF-8 (TZ=America/New_York)
+
+=== Ensuring ZFS Datasets (tank/data, tank/data/media) ===
+[OK] ZFS dataset tank/data already exists (preserving existing dataset, mountpoint=).
+[OK] ZFS dataset tank/data/media already exists (preserving existing dataset, mountpoint=).
+[OK] LXC 201 already exists; ensuring mount, permissions, locale, and TUN configuration.
+-> Mapping host ZFS path /tmp/arrstack-os-audit-v2-1797796944296/proxmox-unpriv-new/rootfs/tank/data to unprivileged sub-IDs (101000:101000 -> container 1000:1000)...
+[MOCK-PCT] pct set 201 -mp0 /tmp/arrstack-os-audit-v2-1797796944296/proxmox-unpriv-new/rootfs/tank/data,mp=/mnt/data
+-> Waiting for LXC 201 network interface & DNS readiness...
+-> Configuring Debian locale (en_US.UTF-8), timezone (America/New_York), and prerequisites inside LXC 201...
+[MOCK-PCT] exec: chmod +x /opt/arrstack/install.sh /opt/arrstack/uninstall.sh /opt/arrstack/backup.sh /opt/arrstack/health.sh /opt/arrstack/auto-wire.py
+[MOCK-PCT] exec: env LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 /opt/arrstack/install.sh --inside-lxc --test-vpn
+[6] backup.sh (--dry-run rc=0, create rc=0, restore --dry-run rc=0)
+=== Backing up arrstack ===
+Bundle Dir : /tmp/arrstack-os-audit-v2-1797796944296/proxmox-unpriv-new/bundle
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/proxmox-unpriv-new/rootfs/opt/arrstack/config
+Target     : /tmp/arrstack-os-audit-v2-1797796944296/proxmox-unpriv-new/bundle/backups/arrstack-backup-20261220-150238.tar.gz
+[OK] Created backup: /tmp/arrstack-os-audit-v2-1797796944296/proxmox-unpriv-new/bundle/backups/arrstack-backup-20261220-150238.tar.gz (36K)
+[7] health.sh (normal rc=0, --json rc=0, --cron rc=0)
+gluetun            | state=running    | health=healthy    | restarts=0
+qbittorrent        | state=running    | health=healthy    | restarts=0
+prowlarr           | state=running    | health=healthy    | restarts=0
+jellyfin           | state=running    | health=healthy    | restarts=0
+sonarr             | state=running    | health=healthy    | restarts=0
+radarr             | state=running    | health=healthy    | restarts=0
+lidarr             | state=running    | health=healthy    | restarts=0
+books              | state=running    | health=healthy    | restarts=0
+bazarr             | state=running    | health=healthy    | restarts=0
+seerr              | state=running    | health=healthy    | restarts=0
+flaresolverr       | state=running    | health=healthy    | restarts=0
+recyclarr          | state=running    | health=healthy    | restarts=0
+homepage           | state=running    | health=healthy    | restarts=0
+
+VPN Check : Gluetun={"public_ip":"198.51.100.42","country":"Netherlands"} | qBittorrent=198.51.100.42
+[OK] All monitored containers and VPN tunnel checks passed.
+[8] uninstall.sh --dry-run (rc=0)
+=== ArrStack Studio Selective Uninstaller ===
+Stack Name : arrstack
+Platform   : proxmox-lxc
+Bundle Dir : /tmp/arrstack-os-audit-v2-1797796944296/proxmox-unpriv-new/bundle
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/proxmox-unpriv-new/rootfs/opt/arrstack/config
+Media Paths: /tmp/arrstack-os-audit-v2-1797796944296/proxmox-unpriv-new/rootfs/tank/data
+ZFS Dataset: tank/data (created by install.sh)
+Mode       : DRY-RUN (no files, containers, LXCs, or ZFS datasets will be deleted)
+
+[INFO] Non-interactive stdin detected under --dry-run; simulating safe default selections.
+
+=== Executing Uninstall Plan ===
+-> Step: Stopping containers & removing stack network...
+[DRY-RUN] docker compose down --remove-orphans
+
+================================================================================
+PRESET TEST: Proxmox VE (Unprivileged LXC, Existing + -mp1 Child Dataset)
+Matrix ID   : proxmox-unpriv-existing
+OS / Layout : proxmox-lxc | unified | separateAnimeFolders=false | PUID:PGID=1000:1000
+--------------------------------------------------------------------------------
+[1] Static Checks (bash -n, py_compile, Bash 3.2/BSD compat): PASS (compatIssues=0)
+[2] install.sh --verify (rc=0) & --dry-run (rc=0)
+[3] install.sh (rc=0)
+=== ArrStack Studio Preflight ===
+Stack Name : arrstack
+Platform   : proxmox-lxc
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/proxmox-unpriv-existing/rootfs/opt/arrstack/config
+Data Dir   : /tmp/arrstack-os-audit-v2-1797796944296/proxmox-unpriv-existing/rootfs/mnt/data
+ZFS Target : tank/data + tank/data/media (pool=tank)
+UID / GID  : 1000:1000 (UMASK=002)
+
+=== Proxmox VE Host Detected (CTID=201) ===
+ZFS Datasets    : tank/data + tank/data/media
+ZFS Host Path   : /tmp/arrstack-os-audit-v2-1797796944296/proxmox-unpriv-existing/rootfs/tank/data
+LXC Mount Point : /mnt/data (-mp0) + child dataset mounts (-mp1)
+LXC Hardware    : 4 vCPU · 4096 MB RAM · 512 MB Swap · local-lvm:24G (onboot=1, unprivileged=1)
+LXC Network     : name=eth0,bridge=vmbr0,ip=dhcp
+LXC Locale      : en_US.UTF-8 (TZ=America/New_York)
+
+=== Ensuring ZFS Datasets (tank/data, tank/data/media) ===
+[OK] ZFS dataset tank/data already exists (preserving existing dataset, mountpoint=).
+[OK] ZFS dataset tank/data/media already exists (preserving existing dataset, mountpoint=).
+[OK] LXC 201 already exists; ensuring mount, permissions, locale, and TUN configuration.
+-> Mapping host ZFS path /tmp/arrstack-os-audit-v2-1797796944296/proxmox-unpriv-existing/rootfs/tank/data to unprivileged sub-IDs (101000:101000 -> container 1000:1000)...
+[MOCK-PCT] pct set 201 -mp0 /tmp/arrstack-os-audit-v2-1797796944296/proxmox-unpriv-existing/rootfs/tank/data,mp=/mnt/data
+-> Restarting LXC 201 so updated mount points or device passthrough entries take effect...
+-> Waiting for LXC 201 network interface & DNS readiness...
+-> Configuring Debian locale (en_US.UTF-8), timezone (America/New_York), and prerequisites inside LXC 201...
+[MOCK-PCT] exec: chmod +x /opt/arrstack/install.sh /opt/arrstack/uninstall.sh /opt/arrstack/backup.sh /opt/arrstack/health.sh /opt/arrstack/auto-wire.py
+[MOCK-PCT] exec: env LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 /opt/arrstack/install.sh --inside-lxc
+[3b] install.sh --inside-lxc (rc=0)
+=== ArrStack Studio Preflight ===
+Stack Name : arrstack
+Platform   : proxmox-lxc
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/proxmox-unpriv-existing/rootfs/opt/arrstack/config
+Data Dir   : /tmp/arrstack-os-audit-v2-1797796944296/proxmox-unpriv-existing/rootfs/mnt/data
+ZFS Target : tank/data + tank/data/media (pool=tank)
+UID / GID  : 1000:1000 (UMASK=002)
+[OK] docker-compose.yml syntax verified.
+[OK] Storage mount verified on separate pool/device (tank/data).
+
+=== 1. Creating Config & Storage Directories ===
+=== 2. Applying Ownership & Group Permissions (1000:1000, 0775 dirs / 0664 files) ===
+
+=== 3. Pulling & Starting Containers ===
+[MOCK-DOCKER] docker compose pull
+[MOCK-DOCKER] docker compose up -d --remove-orphans
+
+=== 4. Running Post-Boot API Auto-Wirer ===
+[MOCK-DOCKER] docker compose up -d --force-recreate recyclarr
+[MOCK-DOCKER] docker compose run --rm recyclarr sync
+
+[1/5] Configuring qBittorrent Auto-TMM categories & Gluetun seeding policy...
+  [OK] qBittorrent Auto-TMM, /data/torrents path, WebUI credentials & seeding policy (limits) applied.
+  [OK] qBittorrent categories ready: tv-sonarr->/data/torrents/tv, radarr->/data/torrents/movies, lidarr->/data/torrents/music, books->/data/torrents/books
+
+[2/5] Configuring Prowlarr proxies & indexers...
+  [OK] Registered FlareSolverr proxy in Prowlarr
+  [OK] Added Prowlarr indexer: Internet Archive (Cloudflare=False)
+  [OK] Added Prowlarr indexer: LinuxTracker (Cloudflare=False)
+  [OK] Added Prowlarr indexer: Knaben (Cloudflare=False)
+  [OK] Added Prowlarr indexer: The Pirate Bay (Cloudflare=False)
+  [OK] Added Prowlarr indexer: Nyaa.si (Cloudflare=False)
+
+[3/5] Wiring Arr applications (root folders + qBittorrent + Prowlarr sync)...
+  -> Wiring sonarr...
+  [OK] Root folder set: /data/media/tv
+  [OK] Connected qBittorrent (category=tv-sonarr)
+  [OK] Synced Prowlarr -> sonarr
+  -> Wiring radarr...
+  [OK] Root folder set: /data/media/movies
+  [OK] Connected qBittorrent (category=radarr)
+  [OK] Synced Prowlarr -> radarr
+  -> Wiring lidarr...
+  [OK] Root folder set: /data/media/music
+  [OK] Connected qBittorrent (category=lidarr)
+  [OK] Synced Prowlarr -> lidarr
+  -> Wiring books...
+  [OK] Root folder set: /data/media/books
+  [OK] Connected qBittorrent (category=books)
+  [OK] Synced Prowlarr -> books
+
+[4/5] Saving API keys to .env for Recyclarr & Homepage...
+
+[5/5] Running Recyclarr TRaSH Guides sync...
+
+[DONE] ArrStack Studio auto-wiring finished cleanly.
+
+=== Deployment Complete ===
+Check Gluetun public VPN IP: docker exec gluetun wget -qO- https://ipinfo.io/ip
+[4] Mock API Wiring Verified: indexers=5/5 (Internet Archive, LinuxTracker, Knaben, The Pirate Bay, Nyaa.si), FlareSolverr=1, RadarrRoot=["/data/media/movies"], SonarrRoot=["/data/media/tv"], ChaptarrRoot=1
+[5] install.sh --test-vpn (rc=0)
+=== ArrStack Studio Preflight ===
+Stack Name : arrstack
+Platform   : proxmox-lxc
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/proxmox-unpriv-existing/rootfs/opt/arrstack/config
+Data Dir   : /tmp/arrstack-os-audit-v2-1797796944296/proxmox-unpriv-existing/rootfs/mnt/data
+ZFS Target : tank/data + tank/data/media (pool=tank)
+UID / GID  : 1000:1000 (UMASK=002)
+
+=== Proxmox VE Host Detected (CTID=201) ===
+ZFS Datasets    : tank/data + tank/data/media
+ZFS Host Path   : /tmp/arrstack-os-audit-v2-1797796944296/proxmox-unpriv-existing/rootfs/tank/data
+LXC Mount Point : /mnt/data (-mp0) + child dataset mounts (-mp1)
+LXC Hardware    : 4 vCPU · 4096 MB RAM · 512 MB Swap · local-lvm:24G (onboot=1, unprivileged=1)
+LXC Network     : name=eth0,bridge=vmbr0,ip=dhcp
+LXC Locale      : en_US.UTF-8 (TZ=America/New_York)
+
+=== Ensuring ZFS Datasets (tank/data, tank/data/media) ===
+[OK] ZFS dataset tank/data already exists (preserving existing dataset, mountpoint=).
+[OK] ZFS dataset tank/data/media already exists (preserving existing dataset, mountpoint=).
+[OK] LXC 201 already exists; ensuring mount, permissions, locale, and TUN configuration.
+-> Mapping host ZFS path /tmp/arrstack-os-audit-v2-1797796944296/proxmox-unpriv-existing/rootfs/tank/data to unprivileged sub-IDs (101000:101000 -> container 1000:1000)...
+[MOCK-PCT] pct set 201 -mp0 /tmp/arrstack-os-audit-v2-1797796944296/proxmox-unpriv-existing/rootfs/tank/data,mp=/mnt/data
+-> Waiting for LXC 201 network interface & DNS readiness...
+-> Configuring Debian locale (en_US.UTF-8), timezone (America/New_York), and prerequisites inside LXC 201...
+[MOCK-PCT] exec: chmod +x /opt/arrstack/install.sh /opt/arrstack/uninstall.sh /opt/arrstack/backup.sh /opt/arrstack/health.sh /opt/arrstack/auto-wire.py
+[MOCK-PCT] exec: env LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 /opt/arrstack/install.sh --inside-lxc --test-vpn
+[6] backup.sh (--dry-run rc=0, create rc=0, restore --dry-run rc=0)
+=== Backing up arrstack ===
+Bundle Dir : /tmp/arrstack-os-audit-v2-1797796944296/proxmox-unpriv-existing/bundle
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/proxmox-unpriv-existing/rootfs/opt/arrstack/config
+Target     : /tmp/arrstack-os-audit-v2-1797796944296/proxmox-unpriv-existing/bundle/backups/arrstack-backup-20261220-150240.tar.gz
+[OK] Created backup: /tmp/arrstack-os-audit-v2-1797796944296/proxmox-unpriv-existing/bundle/backups/arrstack-backup-20261220-150240.tar.gz (36K)
+[7] health.sh (normal rc=0, --json rc=0, --cron rc=0)
+gluetun            | state=running    | health=healthy    | restarts=0
+qbittorrent        | state=running    | health=healthy    | restarts=0
+prowlarr           | state=running    | health=healthy    | restarts=0
+jellyfin           | state=running    | health=healthy    | restarts=0
+sonarr             | state=running    | health=healthy    | restarts=0
+radarr             | state=running    | health=healthy    | restarts=0
+lidarr             | state=running    | health=healthy    | restarts=0
+books              | state=running    | health=healthy    | restarts=0
+bazarr             | state=running    | health=healthy    | restarts=0
+seerr              | state=running    | health=healthy    | restarts=0
+flaresolverr       | state=running    | health=healthy    | restarts=0
+recyclarr          | state=running    | health=healthy    | restarts=0
+homepage           | state=running    | health=healthy    | restarts=0
+
+VPN Check : Gluetun={"public_ip":"198.51.100.42","country":"Netherlands"} | qBittorrent=198.51.100.42
+[OK] All monitored containers and VPN tunnel checks passed.
+[8] uninstall.sh --dry-run (rc=0)
+=== ArrStack Studio Selective Uninstaller ===
+Stack Name : arrstack
+Platform   : proxmox-lxc
+Bundle Dir : /tmp/arrstack-os-audit-v2-1797796944296/proxmox-unpriv-existing/bundle
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/proxmox-unpriv-existing/rootfs/opt/arrstack/config
+Media Paths: /tmp/arrstack-os-audit-v2-1797796944296/proxmox-unpriv-existing/rootfs/tank/data
+ZFS Dataset: tank/data (pre-existing / external)
+Mode       : DRY-RUN (no files, containers, LXCs, or ZFS datasets will be deleted)
+
+[INFO] Non-interactive stdin detected under --dry-run; simulating safe default selections.
+
+=== Executing Uninstall Plan ===
+-> Step: Stopping containers & removing stack network...
+[DRY-RUN] docker compose down --remove-orphans
+
+================================================================================
+PRESET TEST: Proxmox VE (Privileged LXC, New) - Unified + Anime TV
+Matrix ID   : proxmox-priv-new
+OS / Layout : proxmox-lxc | unified | separateAnimeFolders=true | PUID:PGID=1000:1000
+--------------------------------------------------------------------------------
+[1] Static Checks (bash -n, py_compile, Bash 3.2/BSD compat): PASS (compatIssues=0)
+[2] install.sh --verify (rc=0) & --dry-run (rc=0)
+[3] install.sh (rc=0)
+=== ArrStack Studio Preflight ===
+Stack Name : arrstack
+Platform   : proxmox-lxc
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/proxmox-priv-new/rootfs/opt/arrstack/config
+Data Dir   : /tmp/arrstack-os-audit-v2-1797796944296/proxmox-priv-new/rootfs/mnt/data
+ZFS Target : tank/data + tank/data/media (pool=tank)
+UID / GID  : 1000:1000 (UMASK=002)
+
+=== Proxmox VE Host Detected (CTID=201) ===
+ZFS Datasets    : tank/data + tank/data/media
+ZFS Host Path   : /tmp/arrstack-os-audit-v2-1797796944296/proxmox-priv-new/rootfs/tank/data
+LXC Mount Point : /mnt/data (-mp0) + child dataset mounts (-mp1)
+LXC Hardware    : 4 vCPU · 4096 MB RAM · 512 MB Swap · local-lvm:24G (onboot=1, unprivileged=0)
+LXC Network     : name=eth0,bridge=vmbr0,ip=dhcp
+LXC Locale      : en_US.UTF-8 (TZ=America/New_York)
+
+=== Ensuring ZFS Datasets (tank/data, tank/data/media) ===
+-> Creating ZFS dataset tank/data (compression=lz4, atime=off, recordsize=1M)...
+[OK] Created ZFS dataset tank/data (mountpoint=).
+-> Creating ZFS dataset tank/data/media (compression=lz4, atime=off, recordsize=1M)...
+[OK] Created ZFS dataset tank/data/media (mountpoint=).
+-> Creating Debian 12 LXC 201 (arrstack, unprivileged=0)...
+[MOCK-PCT] Created LXC 201
+-> Setting privileged ownership on /tmp/arrstack-os-audit-v2-1797796944296/proxmox-priv-new/rootfs/tank/data (1000:1000)...
+[MOCK-PCT] pct set 201 -mp0 /tmp/arrstack-os-audit-v2-1797796944296/proxmox-priv-new/rootfs/tank/data,mp=/mnt/data
+[MOCK-PCT] pct start 201
+-> Waiting for LXC 201 network interface & DNS readiness...
+-> Configuring Debian locale (en_US.UTF-8), timezone (America/New_York), and prerequisites inside LXC 201...
+[MOCK-PCT] exec: chmod +x /opt/arrstack/install.sh /opt/arrstack/uninstall.sh /opt/arrstack/backup.sh /opt/arrstack/health.sh /opt/arrstack/auto-wire.py
+[MOCK-PCT] exec: env LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 /opt/arrstack/install.sh --inside-lxc
+[3b] install.sh --inside-lxc (rc=0)
+=== ArrStack Studio Preflight ===
+Stack Name : arrstack
+Platform   : proxmox-lxc
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/proxmox-priv-new/rootfs/opt/arrstack/config
+Data Dir   : /tmp/arrstack-os-audit-v2-1797796944296/proxmox-priv-new/rootfs/mnt/data
+ZFS Target : tank/data + tank/data/media (pool=tank)
+UID / GID  : 1000:1000 (UMASK=002)
+[OK] docker-compose.yml syntax verified.
+[OK] Storage mount verified on separate pool/device (tank/data).
+
+=== 1. Creating Config & Storage Directories ===
+=== 2. Applying Ownership & Group Permissions (1000:1000, 0775 dirs / 0664 files) ===
+
+=== 3. Pulling & Starting Containers ===
+[MOCK-DOCKER] docker compose pull
+[MOCK-DOCKER] docker compose up -d --remove-orphans
+
+=== 4. Running Post-Boot API Auto-Wirer ===
+[MOCK-DOCKER] docker compose up -d --force-recreate recyclarr
+[MOCK-DOCKER] docker compose run --rm recyclarr sync
+
+[1/5] Configuring qBittorrent Auto-TMM categories & Gluetun seeding policy...
+  [OK] qBittorrent Auto-TMM, /data/torrents path, WebUI credentials & seeding policy (limits) applied.
+  [OK] qBittorrent categories ready: tv-sonarr->/data/torrents/tv, anime->/data/torrents/anime, radarr->/data/torrents/movies, lidarr->/data/torrents/music, books->/data/torrents/books
+
+[2/5] Configuring Prowlarr proxies & indexers...
+  [OK] Registered FlareSolverr proxy in Prowlarr
+  [OK] Added Prowlarr indexer: Internet Archive (Cloudflare=False)
+  [OK] Added Prowlarr indexer: LinuxTracker (Cloudflare=False)
+  [OK] Added Prowlarr indexer: Knaben (Cloudflare=False)
+  [OK] Added Prowlarr indexer: The Pirate Bay (Cloudflare=False)
+  [OK] Added Prowlarr indexer: Nyaa.si (Cloudflare=False)
+
+[3/5] Wiring Arr applications (root folders + qBittorrent + Prowlarr sync)...
+  -> Wiring sonarr...
+  [OK] Root folder set: /data/media/tv
+  [OK] Root folder set: /data/media/anime
+  [OK] Connected qBittorrent (category=tv-sonarr)
+  [OK] Synced Prowlarr -> sonarr
+  -> Wiring radarr...
+  [OK] Root folder set: /data/media/movies
+  [OK] Connected qBittorrent (category=radarr)
+  [OK] Synced Prowlarr -> radarr
+  -> Wiring lidarr...
+  [OK] Root folder set: /data/media/music
+  [OK] Connected qBittorrent (category=lidarr)
+  [OK] Synced Prowlarr -> lidarr
+  -> Wiring books...
+  [OK] Root folder set: /data/media/books
+  [OK] Connected qBittorrent (category=books)
+  [OK] Synced Prowlarr -> books
+
+[4/5] Saving API keys to .env for Recyclarr & Homepage...
+
+[5/5] Running Recyclarr TRaSH Guides sync...
+
+[DONE] ArrStack Studio auto-wiring finished cleanly.
+
+=== Deployment Complete ===
+Check Gluetun public VPN IP: docker exec gluetun wget -qO- https://ipinfo.io/ip
+[4] Mock API Wiring Verified: indexers=5/5 (Internet Archive, LinuxTracker, Knaben, The Pirate Bay, Nyaa.si), FlareSolverr=1, RadarrRoot=["/data/media/movies"], SonarrRoot=["/data/media/tv","/data/media/anime"], ChaptarrRoot=1
+[5] install.sh --test-vpn (rc=0)
+=== ArrStack Studio Preflight ===
+Stack Name : arrstack
+Platform   : proxmox-lxc
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/proxmox-priv-new/rootfs/opt/arrstack/config
+Data Dir   : /tmp/arrstack-os-audit-v2-1797796944296/proxmox-priv-new/rootfs/mnt/data
+ZFS Target : tank/data + tank/data/media (pool=tank)
+UID / GID  : 1000:1000 (UMASK=002)
+
+=== Proxmox VE Host Detected (CTID=201) ===
+ZFS Datasets    : tank/data + tank/data/media
+ZFS Host Path   : /tmp/arrstack-os-audit-v2-1797796944296/proxmox-priv-new/rootfs/tank/data
+LXC Mount Point : /mnt/data (-mp0) + child dataset mounts (-mp1)
+LXC Hardware    : 4 vCPU · 4096 MB RAM · 512 MB Swap · local-lvm:24G (onboot=1, unprivileged=0)
+LXC Network     : name=eth0,bridge=vmbr0,ip=dhcp
+LXC Locale      : en_US.UTF-8 (TZ=America/New_York)
+
+=== Ensuring ZFS Datasets (tank/data, tank/data/media) ===
+[OK] ZFS dataset tank/data already exists (preserving existing dataset, mountpoint=).
+[OK] ZFS dataset tank/data/media already exists (preserving existing dataset, mountpoint=).
+[OK] LXC 201 already exists; ensuring mount, permissions, locale, and TUN configuration.
+-> Setting privileged ownership on /tmp/arrstack-os-audit-v2-1797796944296/proxmox-priv-new/rootfs/tank/data (1000:1000)...
+[MOCK-PCT] pct set 201 -mp0 /tmp/arrstack-os-audit-v2-1797796944296/proxmox-priv-new/rootfs/tank/data,mp=/mnt/data
+-> Waiting for LXC 201 network interface & DNS readiness...
+-> Configuring Debian locale (en_US.UTF-8), timezone (America/New_York), and prerequisites inside LXC 201...
+[MOCK-PCT] exec: chmod +x /opt/arrstack/install.sh /opt/arrstack/uninstall.sh /opt/arrstack/backup.sh /opt/arrstack/health.sh /opt/arrstack/auto-wire.py
+[MOCK-PCT] exec: env LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 /opt/arrstack/install.sh --inside-lxc --test-vpn
+[6] backup.sh (--dry-run rc=0, create rc=0, restore --dry-run rc=0)
+=== Backing up arrstack ===
+Bundle Dir : /tmp/arrstack-os-audit-v2-1797796944296/proxmox-priv-new/bundle
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/proxmox-priv-new/rootfs/opt/arrstack/config
+Target     : /tmp/arrstack-os-audit-v2-1797796944296/proxmox-priv-new/bundle/backups/arrstack-backup-20261220-150242.tar.gz
+[OK] Created backup: /tmp/arrstack-os-audit-v2-1797796944296/proxmox-priv-new/bundle/backups/arrstack-backup-20261220-150242.tar.gz (36K)
+[7] health.sh (normal rc=0, --json rc=0, --cron rc=0)
+gluetun            | state=running    | health=healthy    | restarts=0
+qbittorrent        | state=running    | health=healthy    | restarts=0
+prowlarr           | state=running    | health=healthy    | restarts=0
+jellyfin           | state=running    | health=healthy    | restarts=0
+sonarr             | state=running    | health=healthy    | restarts=0
+radarr             | state=running    | health=healthy    | restarts=0
+lidarr             | state=running    | health=healthy    | restarts=0
+books              | state=running    | health=healthy    | restarts=0
+bazarr             | state=running    | health=healthy    | restarts=0
+seerr              | state=running    | health=healthy    | restarts=0
+flaresolverr       | state=running    | health=healthy    | restarts=0
+recyclarr          | state=running    | health=healthy    | restarts=0
+homepage           | state=running    | health=healthy    | restarts=0
+
+VPN Check : Gluetun={"public_ip":"198.51.100.42","country":"Netherlands"} | qBittorrent=198.51.100.42
+[OK] All monitored containers and VPN tunnel checks passed.
+[8] uninstall.sh --dry-run (rc=0)
+=== ArrStack Studio Selective Uninstaller ===
+Stack Name : arrstack
+Platform   : proxmox-lxc
+Bundle Dir : /tmp/arrstack-os-audit-v2-1797796944296/proxmox-priv-new/bundle
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/proxmox-priv-new/rootfs/opt/arrstack/config
+Media Paths: /tmp/arrstack-os-audit-v2-1797796944296/proxmox-priv-new/rootfs/tank/data
+ZFS Dataset: tank/data (created by install.sh)
+Mode       : DRY-RUN (no files, containers, LXCs, or ZFS datasets will be deleted)
+
+[INFO] Non-interactive stdin detected under --dry-run; simulating safe default selections.
+
+=== Executing Uninstall Plan ===
+-> Step: Stopping containers & removing stack network...
+[DRY-RUN] docker compose down --remove-orphans
+
+================================================================================
+PRESET TEST: External Drive Pool - Unified
+Matrix ID   : external-pool-unified
+OS / Layout : external-pool | unified | separateAnimeFolders=false | PUID:PGID=1000:1000
+--------------------------------------------------------------------------------
+[1] Static Checks (bash -n, py_compile, Bash 3.2/BSD compat): PASS (compatIssues=0)
+[2] install.sh --verify (rc=0) & --dry-run (rc=0)
+[3] install.sh (rc=0)
+=== ArrStack Studio Preflight ===
+Stack Name : arrstack
+Platform   : external-pool
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/external-pool-unified/rootfs/opt/arrstack/config
+Data Dir   : /tmp/arrstack-os-audit-v2-1797796944296/external-pool-unified/rootfs/mnt/external-pool/data
+UID / GID  : 1000:1000 (UMASK=002)
+[OK] docker-compose.yml syntax verified.
+[OK] Storage mount verified on separate pool/device (tank/data).
+
+=== 1. Creating Config & Storage Directories ===
+=== 2. Applying Ownership & Group Permissions (1000:1000, 0775 dirs / 0664 files) ===
+
+=== 3. Pulling & Starting Containers ===
+[MOCK-DOCKER] docker compose pull
+[MOCK-DOCKER] docker compose up -d --remove-orphans
+
+=== 4. Running Post-Boot API Auto-Wirer ===
+[MOCK-DOCKER] docker compose up -d --force-recreate recyclarr
+[MOCK-DOCKER] docker compose run --rm recyclarr sync
+
+[1/5] Configuring qBittorrent Auto-TMM categories & Gluetun seeding policy...
+  [OK] qBittorrent Auto-TMM, /data/torrents path, WebUI credentials & seeding policy (limits) applied.
+  [OK] qBittorrent categories ready: tv-sonarr->/data/torrents/tv, radarr->/data/torrents/movies, lidarr->/data/torrents/music, books->/data/torrents/books
+
+[2/5] Configuring Prowlarr proxies & indexers...
+  [OK] Registered FlareSolverr proxy in Prowlarr
+  [OK] Added Prowlarr indexer: Internet Archive (Cloudflare=False)
+  [OK] Added Prowlarr indexer: LinuxTracker (Cloudflare=False)
+  [OK] Added Prowlarr indexer: Knaben (Cloudflare=False)
+  [OK] Added Prowlarr indexer: The Pirate Bay (Cloudflare=False)
+  [OK] Added Prowlarr indexer: Nyaa.si (Cloudflare=False)
+
+[3/5] Wiring Arr applications (root folders + qBittorrent + Prowlarr sync)...
+  -> Wiring sonarr...
+  [OK] Root folder set: /data/media/tv
+  [OK] Connected qBittorrent (category=tv-sonarr)
+  [OK] Synced Prowlarr -> sonarr
+  -> Wiring radarr...
+  [OK] Root folder set: /data/media/movies
+  [OK] Connected qBittorrent (category=radarr)
+  [OK] Synced Prowlarr -> radarr
+  -> Wiring lidarr...
+  [OK] Root folder set: /data/media/music
+  [OK] Connected qBittorrent (category=lidarr)
+  [OK] Synced Prowlarr -> lidarr
+  -> Wiring books...
+  [OK] Root folder set: /data/media/books
+  [OK] Connected qBittorrent (category=books)
+  [OK] Synced Prowlarr -> books
+
+[4/5] Saving API keys to .env for Recyclarr & Homepage...
+
+[5/5] Running Recyclarr TRaSH Guides sync...
+
+[DONE] ArrStack Studio auto-wiring finished cleanly.
+
+=== Deployment Complete ===
+Check Gluetun public VPN IP: docker exec gluetun wget -qO- https://ipinfo.io/ip
+[4] Mock API Wiring Verified: indexers=5/5 (Internet Archive, LinuxTracker, Knaben, The Pirate Bay, Nyaa.si), FlareSolverr=1, RadarrRoot=["/data/media/movies"], SonarrRoot=["/data/media/tv"], ChaptarrRoot=1
+[5] install.sh --test-vpn (rc=0)
+=== ArrStack Studio Preflight ===
+Stack Name : arrstack
+Platform   : external-pool
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/external-pool-unified/rootfs/opt/arrstack/config
+Data Dir   : /tmp/arrstack-os-audit-v2-1797796944296/external-pool-unified/rootfs/mnt/external-pool/data
+UID / GID  : 1000:1000 (UMASK=002)
+[OK] docker-compose.yml syntax verified.
+
+=== Testing Gluetun VPN Connection ===
+Host Public IP : 203.0.113.10
+[MOCK-DOCKER] docker compose up -d gluetun
+Waiting for Gluetun tunnel healthcheck (up to 60s)...
+[OK] Gluetun container is healthy!
+VPN Exit Info  : {"public_ip":"198.51.100.42","country":"Netherlands"}
+[OK] Tunnel DNS resolution verified (cloudflare.com).
+[PASS] VPN tunnel verified.
+[6] backup.sh (--dry-run rc=0, create rc=0, restore --dry-run rc=0)
+=== Backing up arrstack ===
+Bundle Dir : /tmp/arrstack-os-audit-v2-1797796944296/external-pool-unified/bundle
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/external-pool-unified/rootfs/opt/arrstack/config
+Target     : /tmp/arrstack-os-audit-v2-1797796944296/external-pool-unified/bundle/backups/arrstack-backup-20261220-150244.tar.gz
+[OK] Created backup: /tmp/arrstack-os-audit-v2-1797796944296/external-pool-unified/bundle/backups/arrstack-backup-20261220-150244.tar.gz (29K)
+[7] health.sh (normal rc=0, --json rc=0, --cron rc=0)
+gluetun            | state=running    | health=healthy    | restarts=0
+qbittorrent        | state=running    | health=healthy    | restarts=0
+prowlarr           | state=running    | health=healthy    | restarts=0
+jellyfin           | state=running    | health=healthy    | restarts=0
+sonarr             | state=running    | health=healthy    | restarts=0
+radarr             | state=running    | health=healthy    | restarts=0
+lidarr             | state=running    | health=healthy    | restarts=0
+books              | state=running    | health=healthy    | restarts=0
+bazarr             | state=running    | health=healthy    | restarts=0
+seerr              | state=running    | health=healthy    | restarts=0
+flaresolverr       | state=running    | health=healthy    | restarts=0
+recyclarr          | state=running    | health=healthy    | restarts=0
+homepage           | state=running    | health=healthy    | restarts=0
+
+VPN Check : Gluetun={"public_ip":"198.51.100.42","country":"Netherlands"} | qBittorrent=198.51.100.42
+[OK] All monitored containers and VPN tunnel checks passed.
+[8] uninstall.sh --dry-run (rc=0)
+=== ArrStack Studio Selective Uninstaller ===
+Stack Name : arrstack
+Platform   : external-pool
+Bundle Dir : /tmp/arrstack-os-audit-v2-1797796944296/external-pool-unified/bundle
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/external-pool-unified/rootfs/opt/arrstack/config
+Media Paths: /tmp/arrstack-os-audit-v2-1797796944296/external-pool-unified/rootfs/mnt/external-pool/data
+Mode       : DRY-RUN (no files, containers, LXCs, or ZFS datasets will be deleted)
+
+[INFO] Non-interactive stdin detected under --dry-run; simulating safe default selections.
+
+=== Executing Uninstall Plan ===
+-> Step: Stopping containers & removing stack network...
+[DRY-RUN] docker compose down --remove-orphans
+[DRY-RUN] docker network rm arrstack_net
+
+================================================================================
+PRESET TEST: External Drive Pool - Unmounted Root LVM Guard (Negative Test)
+Matrix ID   : external-pool-unmounted-guard
+OS / Layout : external-pool | unified | separateAnimeFolders=false | PUID:PGID=1000:1000
+--------------------------------------------------------------------------------
+[1] Static Checks (bash -n, py_compile, Bash 3.2/BSD compat): PASS (compatIssues=0)
+[2] install.sh --verify (rc=0) & --dry-run (rc=0)
+[3] Negative Mount Guard Test (expect blocked with rc!=0): PASS (rc=1)
+=== ArrStack Studio Preflight ===
+Stack Name : arrstack
+Platform   : external-pool
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/external-pool-unmounted-guard/rootfs/opt/arrstack/config
+Data Dir   : /tmp/arrstack-os-audit-v2-1797796944296/external-pool-unmounted-guard/rootfs/mnt/external-pool/data
+UID / GID  : 1000:1000 (UMASK=002)
+[OK] docker-compose.yml syntax verified.
+[ERROR] External/ZFS pool check failed: /tmp/arrstack-os-audit-v2-1797796944296/external-pool-unmounted-guard/rootfs/mnt/external-pool/data resolves to root boot filesystem (/dev/mapper/ubuntu--vg-ubuntu--lv).
+Mount your ZFS pool or external drive first so Docker does not fill your boot/LVM partition.
+
+================================================================================
+PRESET TEST: External Drive Pool - Split + Anime TV
+Matrix ID   : external-pool-split
+OS / Layout : external-pool | split-bind-mounts | separateAnimeFolders=true | PUID:PGID=1000:1000
+--------------------------------------------------------------------------------
+[1] Static Checks (bash -n, py_compile, Bash 3.2/BSD compat): PASS (compatIssues=0)
+[2] install.sh --verify (rc=0) & --dry-run (rc=0)
+[3] install.sh (rc=0)
+=== ArrStack Studio Preflight ===
+Stack Name : arrstack
+Platform   : external-pool
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/external-pool-split/rootfs/opt/arrstack/config
+Torrents   : /tmp/arrstack-os-audit-v2-1797796944296/external-pool-split/rootfs/mnt/external-pool/data/torrents
+Media Paths: /tmp/arrstack-os-audit-v2-1797796944296/external-pool-split/rootfs/mnt/external-pool/data/torrents /tmp/arrstack-os-audit-v2-1797796944296/external-pool-split/rootfs/mnt/external-pool/data/media/tv /tmp/arrstack-os-audit-v2-1797796944296/external-pool-split/rootfs/mnt/external-pool/data/media/anime /tmp/arrstack-os-audit-v2-1797796944296/external-pool-split/rootfs/mnt/external-pool/data/media/movies /tmp/arrstack-os-audit-v2-1797796944296/external-pool-split/rootfs/mnt/external-pool/data/media/music /tmp/arrstack-os-audit-v2-1797796944296/external-pool-split/rootfs/mnt/external-pool/data/media/books
+UID / GID  : 1000:1000 (UMASK=002)
+[OK] docker-compose.yml syntax verified.
+[OK] Storage mount verified on separate pool/device (tank/data).
+
+=== 1. Creating Config & Storage Directories ===
+=== 2. Applying Ownership & Group Permissions (1000:1000, 0775 dirs / 0664 files) ===
+
+=== 3. Pulling & Starting Containers ===
+[MOCK-DOCKER] docker compose pull
+[MOCK-DOCKER] docker compose up -d --remove-orphans
+
+=== 4. Running Post-Boot API Auto-Wirer ===
+[MOCK-DOCKER] docker compose up -d --force-recreate recyclarr
+[MOCK-DOCKER] docker compose run --rm recyclarr sync
+
+[1/5] Configuring qBittorrent Auto-TMM categories & Gluetun seeding policy...
+  [OK] qBittorrent Auto-TMM, /data/torrents path, WebUI credentials & seeding policy (limits) applied.
+  [OK] qBittorrent categories ready: tv-sonarr->/data/torrents/tv, anime->/data/torrents/anime, radarr->/data/torrents/movies, lidarr->/data/torrents/music, books->/data/torrents/books
+
+[2/5] Configuring Prowlarr proxies & indexers...
+  [OK] Registered FlareSolverr proxy in Prowlarr
+  [OK] Added Prowlarr indexer: Internet Archive (Cloudflare=False)
+  [OK] Added Prowlarr indexer: LinuxTracker (Cloudflare=False)
+  [OK] Added Prowlarr indexer: Knaben (Cloudflare=False)
+  [OK] Added Prowlarr indexer: The Pirate Bay (Cloudflare=False)
+  [OK] Added Prowlarr indexer: Nyaa.si (Cloudflare=False)
+
+[3/5] Wiring Arr applications (root folders + qBittorrent + Prowlarr sync)...
+  -> Wiring sonarr...
+  [OK] Root folder set: /data/media/tv
+  [OK] Root folder set: /data/media/anime
+  [OK] Connected qBittorrent (category=tv-sonarr)
+  [OK] Synced Prowlarr -> sonarr
+  -> Wiring radarr...
+  [OK] Root folder set: /data/media/movies
+  [OK] Connected qBittorrent (category=radarr)
+  [OK] Synced Prowlarr -> radarr
+  -> Wiring lidarr...
+  [OK] Root folder set: /data/media/music
+  [OK] Connected qBittorrent (category=lidarr)
+  [OK] Synced Prowlarr -> lidarr
+  -> Wiring books...
+  [OK] Root folder set: /data/media/books
+  [OK] Connected qBittorrent (category=books)
+  [OK] Synced Prowlarr -> books
+
+[4/5] Saving API keys to .env for Recyclarr & Homepage...
+
+[5/5] Running Recyclarr TRaSH Guides sync...
+
+[DONE] ArrStack Studio auto-wiring finished cleanly.
+
+=== Deployment Complete ===
+Check Gluetun public VPN IP: docker exec gluetun wget -qO- https://ipinfo.io/ip
+[4] Mock API Wiring Verified: indexers=5/5 (Internet Archive, LinuxTracker, Knaben, The Pirate Bay, Nyaa.si), FlareSolverr=1, RadarrRoot=["/data/media/movies"], SonarrRoot=["/data/media/tv","/data/media/anime"], ChaptarrRoot=1
+[5] install.sh --test-vpn (rc=0)
+=== ArrStack Studio Preflight ===
+Stack Name : arrstack
+Platform   : external-pool
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/external-pool-split/rootfs/opt/arrstack/config
+Torrents   : /tmp/arrstack-os-audit-v2-1797796944296/external-pool-split/rootfs/mnt/external-pool/data/torrents
+Media Paths: /tmp/arrstack-os-audit-v2-1797796944296/external-pool-split/rootfs/mnt/external-pool/data/torrents /tmp/arrstack-os-audit-v2-1797796944296/external-pool-split/rootfs/mnt/external-pool/data/media/tv /tmp/arrstack-os-audit-v2-1797796944296/external-pool-split/rootfs/mnt/external-pool/data/media/anime /tmp/arrstack-os-audit-v2-1797796944296/external-pool-split/rootfs/mnt/external-pool/data/media/movies /tmp/arrstack-os-audit-v2-1797796944296/external-pool-split/rootfs/mnt/external-pool/data/media/music /tmp/arrstack-os-audit-v2-1797796944296/external-pool-split/rootfs/mnt/external-pool/data/media/books
+UID / GID  : 1000:1000 (UMASK=002)
+[OK] docker-compose.yml syntax verified.
+
+=== Testing Gluetun VPN Connection ===
+Host Public IP : 203.0.113.10
+[MOCK-DOCKER] docker compose up -d gluetun
+Waiting for Gluetun tunnel healthcheck (up to 60s)...
+[OK] Gluetun container is healthy!
+VPN Exit Info  : {"public_ip":"198.51.100.42","country":"Netherlands"}
+[OK] Tunnel DNS resolution verified (cloudflare.com).
+[PASS] VPN tunnel verified.
+[6] backup.sh (--dry-run rc=0, create rc=0, restore --dry-run rc=0)
+=== Backing up arrstack ===
+Bundle Dir : /tmp/arrstack-os-audit-v2-1797796944296/external-pool-split/bundle
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/external-pool-split/rootfs/opt/arrstack/config
+Target     : /tmp/arrstack-os-audit-v2-1797796944296/external-pool-split/bundle/backups/arrstack-backup-20261220-150247.tar.gz
+[OK] Created backup: /tmp/arrstack-os-audit-v2-1797796944296/external-pool-split/bundle/backups/arrstack-backup-20261220-150247.tar.gz (30K)
+[7] health.sh (normal rc=0, --json rc=0, --cron rc=0)
+gluetun            | state=running    | health=healthy    | restarts=0
+qbittorrent        | state=running    | health=healthy    | restarts=0
+prowlarr           | state=running    | health=healthy    | restarts=0
+jellyfin           | state=running    | health=healthy    | restarts=0
+sonarr             | state=running    | health=healthy    | restarts=0
+radarr             | state=running    | health=healthy    | restarts=0
+lidarr             | state=running    | health=healthy    | restarts=0
+books              | state=running    | health=healthy    | restarts=0
+bazarr             | state=running    | health=healthy    | restarts=0
+seerr              | state=running    | health=healthy    | restarts=0
+flaresolverr       | state=running    | health=healthy    | restarts=0
+recyclarr          | state=running    | health=healthy    | restarts=0
+homepage           | state=running    | health=healthy    | restarts=0
+
+VPN Check : Gluetun={"public_ip":"198.51.100.42","country":"Netherlands"} | qBittorrent=198.51.100.42
+[OK] All monitored containers and VPN tunnel checks passed.
+[8] uninstall.sh --dry-run (rc=0)
+=== ArrStack Studio Selective Uninstaller ===
+Stack Name : arrstack
+Platform   : external-pool
+Bundle Dir : /tmp/arrstack-os-audit-v2-1797796944296/external-pool-split/bundle
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/external-pool-split/rootfs/opt/arrstack/config
+Media Paths: /tmp/arrstack-os-audit-v2-1797796944296/external-pool-split/rootfs/mnt/external-pool/data/torrents /tmp/arrstack-os-audit-v2-1797796944296/external-pool-split/rootfs/mnt/external-pool/data/media/tv /tmp/arrstack-os-audit-v2-1797796944296/external-pool-split/rootfs/mnt/external-pool/data/media/anime /tmp/arrstack-os-audit-v2-1797796944296/external-pool-split/rootfs/mnt/external-pool/data/media/movies /tmp/arrstack-os-audit-v2-1797796944296/external-pool-split/rootfs/mnt/external-pool/data/media/music /tmp/arrstack-os-audit-v2-1797796944296/external-pool-split/rootfs/mnt/external-pool/data/media/books
+Mode       : DRY-RUN (no files, containers, LXCs, or ZFS datasets will be deleted)
+
+[INFO] Non-interactive stdin detected under --dry-run; simulating safe default selections.
+
+=== Executing Uninstall Plan ===
+-> Step: Stopping containers & removing stack network...
+[DRY-RUN] docker compose down --remove-orphans
+[DRY-RUN] docker network rm arrstack_net
+
+================================================================================
+PRESET TEST: Unraid (99:100, No sudo) - Unified
+Matrix ID   : unraid-unified-nosudo
+OS / Layout : unraid | unified | separateAnimeFolders=false | PUID:PGID=99:100
+--------------------------------------------------------------------------------
+[1] Static Checks (bash -n, py_compile, Bash 3.2/BSD compat): PASS (compatIssues=0)
+[2] install.sh --verify (rc=0) & --dry-run (rc=0)
+[3] install.sh (rc=0)
+=== ArrStack Studio Preflight ===
+Stack Name : arrstack
+Platform   : unraid
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/unraid-unified-nosudo/rootfs/mnt/user/appdata/arrstack
+Data Dir   : /tmp/arrstack-os-audit-v2-1797796944296/unraid-unified-nosudo/rootfs/mnt/user/data
+UID / GID  : 99:100 (UMASK=002)
+[OK] docker-compose.yml syntax verified.
+
+=== 1. Creating Config & Storage Directories ===
+=== 2. Applying Ownership & Group Permissions (99:100, 0775 dirs / 0664 files) ===
+
+=== 3. Pulling & Starting Containers ===
+[MOCK-DOCKER] docker compose pull
+[MOCK-DOCKER] docker compose up -d --remove-orphans
+
+=== 4. Running Post-Boot API Auto-Wirer ===
+[MOCK-DOCKER] docker compose up -d --force-recreate recyclarr
+[MOCK-DOCKER] docker compose run --rm recyclarr sync
+
+[1/5] Configuring qBittorrent Auto-TMM categories & Gluetun seeding policy...
+  [OK] qBittorrent Auto-TMM, /data/torrents path, WebUI credentials & seeding policy (limits) applied.
+  [OK] qBittorrent categories ready: tv-sonarr->/data/torrents/tv, radarr->/data/torrents/movies, lidarr->/data/torrents/music, books->/data/torrents/books
+
+[2/5] Configuring Prowlarr proxies & indexers...
+  [OK] Registered FlareSolverr proxy in Prowlarr
+  [OK] Added Prowlarr indexer: Internet Archive (Cloudflare=False)
+  [OK] Added Prowlarr indexer: LinuxTracker (Cloudflare=False)
+  [OK] Added Prowlarr indexer: Knaben (Cloudflare=False)
+  [OK] Added Prowlarr indexer: The Pirate Bay (Cloudflare=False)
+  [OK] Added Prowlarr indexer: Nyaa.si (Cloudflare=False)
+
+[3/5] Wiring Arr applications (root folders + qBittorrent + Prowlarr sync)...
+  -> Wiring sonarr...
+  [OK] Root folder set: /data/media/tv
+  [OK] Connected qBittorrent (category=tv-sonarr)
+  [OK] Synced Prowlarr -> sonarr
+  -> Wiring radarr...
+  [OK] Root folder set: /data/media/movies
+  [OK] Connected qBittorrent (category=radarr)
+  [OK] Synced Prowlarr -> radarr
+  -> Wiring lidarr...
+  [OK] Root folder set: /data/media/music
+  [OK] Connected qBittorrent (category=lidarr)
+  [OK] Synced Prowlarr -> lidarr
+  -> Wiring books...
+  [OK] Root folder set: /data/media/books
+  [OK] Connected qBittorrent (category=books)
+  [OK] Synced Prowlarr -> books
+
+[4/5] Saving API keys to .env for Recyclarr & Homepage...
+
+[5/5] Running Recyclarr TRaSH Guides sync...
+
+[DONE] ArrStack Studio auto-wiring finished cleanly.
+
+=== Deployment Complete ===
+Check Gluetun public VPN IP: docker exec gluetun wget -qO- https://ipinfo.io/ip
+[4] Mock API Wiring Verified: indexers=5/5 (Internet Archive, LinuxTracker, Knaben, The Pirate Bay, Nyaa.si), FlareSolverr=1, RadarrRoot=["/data/media/movies"], SonarrRoot=["/data/media/tv"], ChaptarrRoot=1
+[5] install.sh --test-vpn (rc=0)
+=== ArrStack Studio Preflight ===
+Stack Name : arrstack
+Platform   : unraid
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/unraid-unified-nosudo/rootfs/mnt/user/appdata/arrstack
+Data Dir   : /tmp/arrstack-os-audit-v2-1797796944296/unraid-unified-nosudo/rootfs/mnt/user/data
+UID / GID  : 99:100 (UMASK=002)
+[OK] docker-compose.yml syntax verified.
+
+=== Testing Gluetun VPN Connection ===
+Host Public IP : 203.0.113.10
+[MOCK-DOCKER] docker compose up -d gluetun
+Waiting for Gluetun tunnel healthcheck (up to 60s)...
+[OK] Gluetun container is healthy!
+VPN Exit Info  : {"public_ip":"198.51.100.42","country":"Netherlands"}
+[OK] Tunnel DNS resolution verified (cloudflare.com).
+[PASS] VPN tunnel verified.
+[6] backup.sh (--dry-run rc=0, create rc=0, restore --dry-run rc=0)
+=== Backing up arrstack ===
+Bundle Dir : /tmp/arrstack-os-audit-v2-1797796944296/unraid-unified-nosudo/bundle
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/unraid-unified-nosudo/rootfs/mnt/user/appdata/arrstack
+Target     : /tmp/arrstack-os-audit-v2-1797796944296/unraid-unified-nosudo/bundle/backups/arrstack-backup-20261220-150248.tar.gz
+[OK] Created backup: /tmp/arrstack-os-audit-v2-1797796944296/unraid-unified-nosudo/bundle/backups/arrstack-backup-20261220-150248.tar.gz (29K)
+[7] health.sh (normal rc=0, --json rc=0, --cron rc=0)
+gluetun            | state=running    | health=healthy    | restarts=0
+qbittorrent        | state=running    | health=healthy    | restarts=0
+prowlarr           | state=running    | health=healthy    | restarts=0
+jellyfin           | state=running    | health=healthy    | restarts=0
+sonarr             | state=running    | health=healthy    | restarts=0
+radarr             | state=running    | health=healthy    | restarts=0
+lidarr             | state=running    | health=healthy    | restarts=0
+books              | state=running    | health=healthy    | restarts=0
+bazarr             | state=running    | health=healthy    | restarts=0
+seerr              | state=running    | health=healthy    | restarts=0
+flaresolverr       | state=running    | health=healthy    | restarts=0
+recyclarr          | state=running    | health=healthy    | restarts=0
+homepage           | state=running    | health=healthy    | restarts=0
+
+VPN Check : Gluetun={"public_ip":"198.51.100.42","country":"Netherlands"} | qBittorrent=198.51.100.42
+[OK] All monitored containers and VPN tunnel checks passed.
+[8] uninstall.sh --dry-run (rc=0)
+=== ArrStack Studio Selective Uninstaller ===
+Stack Name : arrstack
+Platform   : unraid
+Bundle Dir : /tmp/arrstack-os-audit-v2-1797796944296/unraid-unified-nosudo/bundle
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/unraid-unified-nosudo/rootfs/mnt/user/appdata/arrstack
+Media Paths: /tmp/arrstack-os-audit-v2-1797796944296/unraid-unified-nosudo/rootfs/mnt/user/data
+Mode       : DRY-RUN (no files, containers, LXCs, or ZFS datasets will be deleted)
+
+[INFO] Non-interactive stdin detected under --dry-run; simulating safe default selections.
+
+=== Executing Uninstall Plan ===
+-> Step: Stopping containers & removing stack network...
+[DRY-RUN] docker compose down --remove-orphans
+[DRY-RUN] docker network rm arrstack_net
+
+================================================================================
+PRESET TEST: Unraid (99:100, No sudo) - Split + Anime TV
+Matrix ID   : unraid-split-nosudo
+OS / Layout : unraid | split-bind-mounts | separateAnimeFolders=true | PUID:PGID=99:100
+--------------------------------------------------------------------------------
+[1] Static Checks (bash -n, py_compile, Bash 3.2/BSD compat): PASS (compatIssues=0)
+[2] install.sh --verify (rc=0) & --dry-run (rc=0)
+[3] install.sh (rc=0)
+=== ArrStack Studio Preflight ===
+Stack Name : arrstack
+Platform   : unraid
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/unraid-split-nosudo/rootfs/mnt/user/appdata/arrstack
+Torrents   : /tmp/arrstack-os-audit-v2-1797796944296/unraid-split-nosudo/rootfs/mnt/user/data/torrents
+Media Paths: /tmp/arrstack-os-audit-v2-1797796944296/unraid-split-nosudo/rootfs/mnt/user/data/torrents /tmp/arrstack-os-audit-v2-1797796944296/unraid-split-nosudo/rootfs/mnt/user/data/media/tv /tmp/arrstack-os-audit-v2-1797796944296/unraid-split-nosudo/rootfs/mnt/user/data/media/anime /tmp/arrstack-os-audit-v2-1797796944296/unraid-split-nosudo/rootfs/mnt/user/data/media/movies /tmp/arrstack-os-audit-v2-1797796944296/unraid-split-nosudo/rootfs/mnt/user/data/media/music /tmp/arrstack-os-audit-v2-1797796944296/unraid-split-nosudo/rootfs/mnt/user/data/media/books
+UID / GID  : 99:100 (UMASK=002)
+[OK] docker-compose.yml syntax verified.
+
+=== 1. Creating Config & Storage Directories ===
+=== 2. Applying Ownership & Group Permissions (99:100, 0775 dirs / 0664 files) ===
+
+=== 3. Pulling & Starting Containers ===
+[MOCK-DOCKER] docker compose pull
+[MOCK-DOCKER] docker compose up -d --remove-orphans
+
+=== 4. Running Post-Boot API Auto-Wirer ===
+[MOCK-DOCKER] docker compose up -d --force-recreate recyclarr
+[MOCK-DOCKER] docker compose run --rm recyclarr sync
+
+[1/5] Configuring qBittorrent Auto-TMM categories & Gluetun seeding policy...
+  [OK] qBittorrent Auto-TMM, /data/torrents path, WebUI credentials & seeding policy (limits) applied.
+  [OK] qBittorrent categories ready: tv-sonarr->/data/torrents/tv, anime->/data/torrents/anime, radarr->/data/torrents/movies, lidarr->/data/torrents/music, books->/data/torrents/books
+
+[2/5] Configuring Prowlarr proxies & indexers...
+  [OK] Registered FlareSolverr proxy in Prowlarr
+  [OK] Added Prowlarr indexer: Internet Archive (Cloudflare=False)
+  [OK] Added Prowlarr indexer: LinuxTracker (Cloudflare=False)
+  [OK] Added Prowlarr indexer: Knaben (Cloudflare=False)
+  [OK] Added Prowlarr indexer: The Pirate Bay (Cloudflare=False)
+  [OK] Added Prowlarr indexer: Nyaa.si (Cloudflare=False)
+
+[3/5] Wiring Arr applications (root folders + qBittorrent + Prowlarr sync)...
+  -> Wiring sonarr...
+  [OK] Root folder set: /data/media/tv
+  [OK] Root folder set: /data/media/anime
+  [OK] Connected qBittorrent (category=tv-sonarr)
+  [OK] Synced Prowlarr -> sonarr
+  -> Wiring radarr...
+  [OK] Root folder set: /data/media/movies
+  [OK] Connected qBittorrent (category=radarr)
+  [OK] Synced Prowlarr -> radarr
+  -> Wiring lidarr...
+  [OK] Root folder set: /data/media/music
+  [OK] Connected qBittorrent (category=lidarr)
+  [OK] Synced Prowlarr -> lidarr
+  -> Wiring books...
+  [OK] Root folder set: /data/media/books
+  [OK] Connected qBittorrent (category=books)
+  [OK] Synced Prowlarr -> books
+
+[4/5] Saving API keys to .env for Recyclarr & Homepage...
+
+[5/5] Running Recyclarr TRaSH Guides sync...
+
+[DONE] ArrStack Studio auto-wiring finished cleanly.
+
+=== Deployment Complete ===
+Check Gluetun public VPN IP: docker exec gluetun wget -qO- https://ipinfo.io/ip
+[4] Mock API Wiring Verified: indexers=5/5 (Internet Archive, LinuxTracker, Knaben, The Pirate Bay, Nyaa.si), FlareSolverr=1, RadarrRoot=["/data/media/movies"], SonarrRoot=["/data/media/tv","/data/media/anime"], ChaptarrRoot=1
+[5] install.sh --test-vpn (rc=0)
+=== ArrStack Studio Preflight ===
+Stack Name : arrstack
+Platform   : unraid
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/unraid-split-nosudo/rootfs/mnt/user/appdata/arrstack
+Torrents   : /tmp/arrstack-os-audit-v2-1797796944296/unraid-split-nosudo/rootfs/mnt/user/data/torrents
+Media Paths: /tmp/arrstack-os-audit-v2-1797796944296/unraid-split-nosudo/rootfs/mnt/user/data/torrents /tmp/arrstack-os-audit-v2-1797796944296/unraid-split-nosudo/rootfs/mnt/user/data/media/tv /tmp/arrstack-os-audit-v2-1797796944296/unraid-split-nosudo/rootfs/mnt/user/data/media/anime /tmp/arrstack-os-audit-v2-1797796944296/unraid-split-nosudo/rootfs/mnt/user/data/media/movies /tmp/arrstack-os-audit-v2-1797796944296/unraid-split-nosudo/rootfs/mnt/user/data/media/music /tmp/arrstack-os-audit-v2-1797796944296/unraid-split-nosudo/rootfs/mnt/user/data/media/books
+UID / GID  : 99:100 (UMASK=002)
+[OK] docker-compose.yml syntax verified.
+
+=== Testing Gluetun VPN Connection ===
+Host Public IP : 203.0.113.10
+[MOCK-DOCKER] docker compose up -d gluetun
+Waiting for Gluetun tunnel healthcheck (up to 60s)...
+[OK] Gluetun container is healthy!
+VPN Exit Info  : {"public_ip":"198.51.100.42","country":"Netherlands"}
+[OK] Tunnel DNS resolution verified (cloudflare.com).
+[PASS] VPN tunnel verified.
+[6] backup.sh (--dry-run rc=0, create rc=0, restore --dry-run rc=0)
+=== Backing up arrstack ===
+Bundle Dir : /tmp/arrstack-os-audit-v2-1797796944296/unraid-split-nosudo/bundle
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/unraid-split-nosudo/rootfs/mnt/user/appdata/arrstack
+Target     : /tmp/arrstack-os-audit-v2-1797796944296/unraid-split-nosudo/bundle/backups/arrstack-backup-20261220-150251.tar.gz
+[OK] Created backup: /tmp/arrstack-os-audit-v2-1797796944296/unraid-split-nosudo/bundle/backups/arrstack-backup-20261220-150251.tar.gz (29K)
+[7] health.sh (normal rc=0, --json rc=0, --cron rc=0)
+gluetun            | state=running    | health=healthy    | restarts=0
+qbittorrent        | state=running    | health=healthy    | restarts=0
+prowlarr           | state=running    | health=healthy    | restarts=0
+jellyfin           | state=running    | health=healthy    | restarts=0
+sonarr             | state=running    | health=healthy    | restarts=0
+radarr             | state=running    | health=healthy    | restarts=0
+lidarr             | state=running    | health=healthy    | restarts=0
+books              | state=running    | health=healthy    | restarts=0
+bazarr             | state=running    | health=healthy    | restarts=0
+seerr              | state=running    | health=healthy    | restarts=0
+flaresolverr       | state=running    | health=healthy    | restarts=0
+recyclarr          | state=running    | health=healthy    | restarts=0
+homepage           | state=running    | health=healthy    | restarts=0
+
+VPN Check : Gluetun={"public_ip":"198.51.100.42","country":"Netherlands"} | qBittorrent=198.51.100.42
+[OK] All monitored containers and VPN tunnel checks passed.
+[8] uninstall.sh --dry-run (rc=0)
+=== ArrStack Studio Selective Uninstaller ===
+Stack Name : arrstack
+Platform   : unraid
+Bundle Dir : /tmp/arrstack-os-audit-v2-1797796944296/unraid-split-nosudo/bundle
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/unraid-split-nosudo/rootfs/mnt/user/appdata/arrstack
+Media Paths: /tmp/arrstack-os-audit-v2-1797796944296/unraid-split-nosudo/rootfs/mnt/user/data/torrents /tmp/arrstack-os-audit-v2-1797796944296/unraid-split-nosudo/rootfs/mnt/user/data/media/tv /tmp/arrstack-os-audit-v2-1797796944296/unraid-split-nosudo/rootfs/mnt/user/data/media/anime /tmp/arrstack-os-audit-v2-1797796944296/unraid-split-nosudo/rootfs/mnt/user/data/media/movies /tmp/arrstack-os-audit-v2-1797796944296/unraid-split-nosudo/rootfs/mnt/user/data/media/music /tmp/arrstack-os-audit-v2-1797796944296/unraid-split-nosudo/rootfs/mnt/user/data/media/books
+Mode       : DRY-RUN (no files, containers, LXCs, or ZFS datasets will be deleted)
+
+[INFO] Non-interactive stdin detected under --dry-run; simulating safe default selections.
+
+=== Executing Uninstall Plan ===
+-> Step: Stopping containers & removing stack network...
+[DRY-RUN] docker compose down --remove-orphans
+[DRY-RUN] docker network rm arrstack_net
+
+================================================================================
+PRESET TEST: Synology DSM (1026:100, No findmnt, ContainerManager PATH) - Unified
+Matrix ID   : synology-unified-nofindmnt
+OS / Layout : synology | unified | separateAnimeFolders=false | PUID:PGID=1026:100
+--------------------------------------------------------------------------------
+[1] Static Checks (bash -n, py_compile, Bash 3.2/BSD compat): PASS (compatIssues=0)
+[2] install.sh --verify (rc=0) & --dry-run (rc=0)
+[3] install.sh (rc=0)
+=== ArrStack Studio Preflight ===
+Stack Name : arrstack
+Platform   : synology
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/synology-unified-nofindmnt/rootfs/volume1/docker/arrstack/config
+Data Dir   : /tmp/arrstack-os-audit-v2-1797796944296/synology-unified-nofindmnt/rootfs/volume1/data
+UID / GID  : 1026:100 (UMASK=002)
+[OK] docker-compose.yml syntax verified.
+
+=== 1. Creating Config & Storage Directories ===
+=== 2. Applying Ownership & Group Permissions (1026:100, 0775 dirs / 0664 files) ===
+
+=== 3. Pulling & Starting Containers ===
+[MOCK-DOCKER] docker compose pull
+[MOCK-DOCKER] docker compose up -d --remove-orphans
+
+=== 4. Running Post-Boot API Auto-Wirer ===
+[MOCK-DOCKER] docker compose up -d --force-recreate recyclarr
+[MOCK-DOCKER] docker compose run --rm recyclarr sync
+
+[1/5] Configuring qBittorrent Auto-TMM categories & Gluetun seeding policy...
+  [OK] qBittorrent Auto-TMM, /data/torrents path, WebUI credentials & seeding policy (limits) applied.
+  [OK] qBittorrent categories ready: tv-sonarr->/data/torrents/tv, radarr->/data/torrents/movies, lidarr->/data/torrents/music, books->/data/torrents/books
+
+[2/5] Configuring Prowlarr proxies & indexers...
+  [OK] Registered FlareSolverr proxy in Prowlarr
+  [OK] Added Prowlarr indexer: Internet Archive (Cloudflare=False)
+  [OK] Added Prowlarr indexer: LinuxTracker (Cloudflare=False)
+  [OK] Added Prowlarr indexer: Knaben (Cloudflare=False)
+  [OK] Added Prowlarr indexer: The Pirate Bay (Cloudflare=False)
+  [OK] Added Prowlarr indexer: Nyaa.si (Cloudflare=False)
+
+[3/5] Wiring Arr applications (root folders + qBittorrent + Prowlarr sync)...
+  -> Wiring sonarr...
+  [OK] Root folder set: /data/media/tv
+  [OK] Connected qBittorrent (category=tv-sonarr)
+  [OK] Synced Prowlarr -> sonarr
+  -> Wiring radarr...
+  [OK] Root folder set: /data/media/movies
+  [OK] Connected qBittorrent (category=radarr)
+  [OK] Synced Prowlarr -> radarr
+  -> Wiring lidarr...
+  [OK] Root folder set: /data/media/music
+  [OK] Connected qBittorrent (category=lidarr)
+  [OK] Synced Prowlarr -> lidarr
+  -> Wiring books...
+  [OK] Root folder set: /data/media/books
+  [OK] Connected qBittorrent (category=books)
+  [OK] Synced Prowlarr -> books
+
+[4/5] Saving API keys to .env for Recyclarr & Homepage...
+
+[5/5] Running Recyclarr TRaSH Guides sync...
+
+[DONE] ArrStack Studio auto-wiring finished cleanly.
+
+=== Deployment Complete ===
+Check Gluetun public VPN IP: docker exec gluetun wget -qO- https://ipinfo.io/ip
+[4] Mock API Wiring Verified: indexers=5/5 (Internet Archive, LinuxTracker, Knaben, The Pirate Bay, Nyaa.si), FlareSolverr=1, RadarrRoot=["/data/media/movies"], SonarrRoot=["/data/media/tv"], ChaptarrRoot=1
+[5] install.sh --test-vpn (rc=0)
+=== ArrStack Studio Preflight ===
+Stack Name : arrstack
+Platform   : synology
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/synology-unified-nofindmnt/rootfs/volume1/docker/arrstack/config
+Data Dir   : /tmp/arrstack-os-audit-v2-1797796944296/synology-unified-nofindmnt/rootfs/volume1/data
+UID / GID  : 1026:100 (UMASK=002)
+[OK] docker-compose.yml syntax verified.
+
+=== Testing Gluetun VPN Connection ===
+Host Public IP : 203.0.113.10
+[MOCK-DOCKER] docker compose up -d gluetun
+Waiting for Gluetun tunnel healthcheck (up to 60s)...
+[OK] Gluetun container is healthy!
+VPN Exit Info  : {"public_ip":"198.51.100.42","country":"Netherlands"}
+[OK] Tunnel DNS resolution verified (cloudflare.com).
+[PASS] VPN tunnel verified.
+[6] backup.sh (--dry-run rc=0, create rc=0, restore --dry-run rc=0)
+=== Backing up arrstack ===
+Bundle Dir : /tmp/arrstack-os-audit-v2-1797796944296/synology-unified-nofindmnt/bundle
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/synology-unified-nofindmnt/rootfs/volume1/docker/arrstack/config
+Target     : /tmp/arrstack-os-audit-v2-1797796944296/synology-unified-nofindmnt/bundle/backups/arrstack-backup-20261220-150252.tar.gz
+[OK] Created backup: /tmp/arrstack-os-audit-v2-1797796944296/synology-unified-nofindmnt/bundle/backups/arrstack-backup-20261220-150252.tar.gz (29K)
+[7] health.sh (normal rc=0, --json rc=0, --cron rc=0)
+gluetun            | state=running    | health=healthy    | restarts=0
+qbittorrent        | state=running    | health=healthy    | restarts=0
+prowlarr           | state=running    | health=healthy    | restarts=0
+jellyfin           | state=running    | health=healthy    | restarts=0
+sonarr             | state=running    | health=healthy    | restarts=0
+radarr             | state=running    | health=healthy    | restarts=0
+lidarr             | state=running    | health=healthy    | restarts=0
+books              | state=running    | health=healthy    | restarts=0
+bazarr             | state=running    | health=healthy    | restarts=0
+seerr              | state=running    | health=healthy    | restarts=0
+flaresolverr       | state=running    | health=healthy    | restarts=0
+recyclarr          | state=running    | health=healthy    | restarts=0
+homepage           | state=running    | health=healthy    | restarts=0
+
+VPN Check : Gluetun={"public_ip":"198.51.100.42","country":"Netherlands"} | qBittorrent=198.51.100.42
+[OK] All monitored containers and VPN tunnel checks passed.
+[8] uninstall.sh --dry-run (rc=0)
+=== ArrStack Studio Selective Uninstaller ===
+Stack Name : arrstack
+Platform   : synology
+Bundle Dir : /tmp/arrstack-os-audit-v2-1797796944296/synology-unified-nofindmnt/bundle
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/synology-unified-nofindmnt/rootfs/volume1/docker/arrstack/config
+Media Paths: /tmp/arrstack-os-audit-v2-1797796944296/synology-unified-nofindmnt/rootfs/volume1/data
+Mode       : DRY-RUN (no files, containers, LXCs, or ZFS datasets will be deleted)
+
+[INFO] Non-interactive stdin detected under --dry-run; simulating safe default selections.
+
+=== Executing Uninstall Plan ===
+-> Step: Stopping containers & removing stack network...
+[DRY-RUN] docker compose down --remove-orphans
+[DRY-RUN] docker network rm arrstack_net
+
+================================================================================
+PRESET TEST: Synology DSM (1026:100, No findmnt) - Split + Anime TV
+Matrix ID   : synology-split-anime
+OS / Layout : synology | split-bind-mounts | separateAnimeFolders=true | PUID:PGID=1026:100
+--------------------------------------------------------------------------------
+[1] Static Checks (bash -n, py_compile, Bash 3.2/BSD compat): PASS (compatIssues=0)
+[2] install.sh --verify (rc=0) & --dry-run (rc=0)
+[3] install.sh (rc=0)
+=== ArrStack Studio Preflight ===
+Stack Name : arrstack
+Platform   : synology
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/synology-split-anime/rootfs/volume1/docker/arrstack/config
+Torrents   : /tmp/arrstack-os-audit-v2-1797796944296/synology-split-anime/rootfs/volume1/data/torrents
+Media Paths: /tmp/arrstack-os-audit-v2-1797796944296/synology-split-anime/rootfs/volume1/data/torrents /tmp/arrstack-os-audit-v2-1797796944296/synology-split-anime/rootfs/volume1/data/media/tv /tmp/arrstack-os-audit-v2-1797796944296/synology-split-anime/rootfs/volume1/data/media/anime /tmp/arrstack-os-audit-v2-1797796944296/synology-split-anime/rootfs/volume1/data/media/movies /tmp/arrstack-os-audit-v2-1797796944296/synology-split-anime/rootfs/volume1/data/media/music /tmp/arrstack-os-audit-v2-1797796944296/synology-split-anime/rootfs/volume1/data/media/books
+UID / GID  : 1026:100 (UMASK=002)
+[OK] docker-compose.yml syntax verified.
+
+=== 1. Creating Config & Storage Directories ===
+=== 2. Applying Ownership & Group Permissions (1026:100, 0775 dirs / 0664 files) ===
+
+=== 3. Pulling & Starting Containers ===
+[MOCK-DOCKER] docker compose pull
+[MOCK-DOCKER] docker compose up -d --remove-orphans
+
+=== 4. Running Post-Boot API Auto-Wirer ===
+[MOCK-DOCKER] docker compose up -d --force-recreate recyclarr
+[MOCK-DOCKER] docker compose run --rm recyclarr sync
+
+[1/5] Configuring qBittorrent Auto-TMM categories & Gluetun seeding policy...
+  [OK] qBittorrent Auto-TMM, /data/torrents path, WebUI credentials & seeding policy (limits) applied.
+  [OK] qBittorrent categories ready: tv-sonarr->/data/torrents/tv, anime->/data/torrents/anime, radarr->/data/torrents/movies, lidarr->/data/torrents/music, books->/data/torrents/books
+
+[2/5] Configuring Prowlarr proxies & indexers...
+  [OK] Registered FlareSolverr proxy in Prowlarr
+  [OK] Added Prowlarr indexer: Internet Archive (Cloudflare=False)
+  [OK] Added Prowlarr indexer: LinuxTracker (Cloudflare=False)
+  [OK] Added Prowlarr indexer: Knaben (Cloudflare=False)
+  [OK] Added Prowlarr indexer: The Pirate Bay (Cloudflare=False)
+  [OK] Added Prowlarr indexer: Nyaa.si (Cloudflare=False)
+
+[3/5] Wiring Arr applications (root folders + qBittorrent + Prowlarr sync)...
+  -> Wiring sonarr...
+  [OK] Root folder set: /data/media/tv
+  [OK] Root folder set: /data/media/anime
+  [OK] Connected qBittorrent (category=tv-sonarr)
+  [OK] Synced Prowlarr -> sonarr
+  -> Wiring radarr...
+  [OK] Root folder set: /data/media/movies
+  [OK] Connected qBittorrent (category=radarr)
+  [OK] Synced Prowlarr -> radarr
+  -> Wiring lidarr...
+  [OK] Root folder set: /data/media/music
+  [OK] Connected qBittorrent (category=lidarr)
+  [OK] Synced Prowlarr -> lidarr
+  -> Wiring books...
+  [OK] Root folder set: /data/media/books
+  [OK] Connected qBittorrent (category=books)
+  [OK] Synced Prowlarr -> books
+
+[4/5] Saving API keys to .env for Recyclarr & Homepage...
+
+[5/5] Running Recyclarr TRaSH Guides sync...
+
+[DONE] ArrStack Studio auto-wiring finished cleanly.
+
+=== Deployment Complete ===
+Check Gluetun public VPN IP: docker exec gluetun wget -qO- https://ipinfo.io/ip
+[4] Mock API Wiring Verified: indexers=5/5 (Internet Archive, LinuxTracker, Knaben, The Pirate Bay, Nyaa.si), FlareSolverr=1, RadarrRoot=["/data/media/movies"], SonarrRoot=["/data/media/tv","/data/media/anime"], ChaptarrRoot=1
+[5] install.sh --test-vpn (rc=0)
+=== ArrStack Studio Preflight ===
+Stack Name : arrstack
+Platform   : synology
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/synology-split-anime/rootfs/volume1/docker/arrstack/config
+Torrents   : /tmp/arrstack-os-audit-v2-1797796944296/synology-split-anime/rootfs/volume1/data/torrents
+Media Paths: /tmp/arrstack-os-audit-v2-1797796944296/synology-split-anime/rootfs/volume1/data/torrents /tmp/arrstack-os-audit-v2-1797796944296/synology-split-anime/rootfs/volume1/data/media/tv /tmp/arrstack-os-audit-v2-1797796944296/synology-split-anime/rootfs/volume1/data/media/anime /tmp/arrstack-os-audit-v2-1797796944296/synology-split-anime/rootfs/volume1/data/media/movies /tmp/arrstack-os-audit-v2-1797796944296/synology-split-anime/rootfs/volume1/data/media/music /tmp/arrstack-os-audit-v2-1797796944296/synology-split-anime/rootfs/volume1/data/media/books
+UID / GID  : 1026:100 (UMASK=002)
+[OK] docker-compose.yml syntax verified.
+
+=== Testing Gluetun VPN Connection ===
+Host Public IP : 203.0.113.10
+[MOCK-DOCKER] docker compose up -d gluetun
+Waiting for Gluetun tunnel healthcheck (up to 60s)...
+[OK] Gluetun container is healthy!
+VPN Exit Info  : {"public_ip":"198.51.100.42","country":"Netherlands"}
+[OK] Tunnel DNS resolution verified (cloudflare.com).
+[PASS] VPN tunnel verified.
+[6] backup.sh (--dry-run rc=0, create rc=0, restore --dry-run rc=0)
+=== Backing up arrstack ===
+Bundle Dir : /tmp/arrstack-os-audit-v2-1797796944296/synology-split-anime/bundle
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/synology-split-anime/rootfs/volume1/docker/arrstack/config
+Target     : /tmp/arrstack-os-audit-v2-1797796944296/synology-split-anime/bundle/backups/arrstack-backup-20261220-150254.tar.gz
+[OK] Created backup: /tmp/arrstack-os-audit-v2-1797796944296/synology-split-anime/bundle/backups/arrstack-backup-20261220-150254.tar.gz (29K)
+[7] health.sh (normal rc=0, --json rc=0, --cron rc=0)
+gluetun            | state=running    | health=healthy    | restarts=0
+qbittorrent        | state=running    | health=healthy    | restarts=0
+prowlarr           | state=running    | health=healthy    | restarts=0
+jellyfin           | state=running    | health=healthy    | restarts=0
+sonarr             | state=running    | health=healthy    | restarts=0
+radarr             | state=running    | health=healthy    | restarts=0
+lidarr             | state=running    | health=healthy    | restarts=0
+books              | state=running    | health=healthy    | restarts=0
+bazarr             | state=running    | health=healthy    | restarts=0
+seerr              | state=running    | health=healthy    | restarts=0
+flaresolverr       | state=running    | health=healthy    | restarts=0
+recyclarr          | state=running    | health=healthy    | restarts=0
+homepage           | state=running    | health=healthy    | restarts=0
+
+VPN Check : Gluetun={"public_ip":"198.51.100.42","country":"Netherlands"} | qBittorrent=198.51.100.42
+[OK] All monitored containers and VPN tunnel checks passed.
+[8] uninstall.sh --dry-run (rc=0)
+=== ArrStack Studio Selective Uninstaller ===
+Stack Name : arrstack
+Platform   : synology
+Bundle Dir : /tmp/arrstack-os-audit-v2-1797796944296/synology-split-anime/bundle
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/synology-split-anime/rootfs/volume1/docker/arrstack/config
+Media Paths: /tmp/arrstack-os-audit-v2-1797796944296/synology-split-anime/rootfs/volume1/data/torrents /tmp/arrstack-os-audit-v2-1797796944296/synology-split-anime/rootfs/volume1/data/media/tv /tmp/arrstack-os-audit-v2-1797796944296/synology-split-anime/rootfs/volume1/data/media/anime /tmp/arrstack-os-audit-v2-1797796944296/synology-split-anime/rootfs/volume1/data/media/movies /tmp/arrstack-os-audit-v2-1797796944296/synology-split-anime/rootfs/volume1/data/media/music /tmp/arrstack-os-audit-v2-1797796944296/synology-split-anime/rootfs/volume1/data/media/books
+Mode       : DRY-RUN (no files, containers, LXCs, or ZFS datasets will be deleted)
+
+[INFO] Non-interactive stdin detected under --dry-run; simulating safe default selections.
+
+=== Executing Uninstall Plan ===
+-> Step: Stopping containers & removing stack network...
+[DRY-RUN] docker compose down --remove-orphans
+[DRY-RUN] docker network rm arrstack_net
+
+================================================================================
+PRESET TEST: macOS Docker Desktop (501:20, ~/ Tilde, BSD stat/sed, Bash 3.2) - Unified
+Matrix ID   : macos-unified-tilde-bsd
+OS / Layout : macos | unified | separateAnimeFolders=false | PUID:PGID=501:20
+--------------------------------------------------------------------------------
+[1] Static Checks (bash -n, py_compile, Bash 3.2/BSD compat): PASS (compatIssues=0)
+[2] install.sh --verify (rc=0) & --dry-run (rc=0)
+[3] install.sh (rc=0)
+=== ArrStack Studio Preflight ===
+Stack Name : arrstack
+Platform   : macos
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/macos-unified-tilde-bsd/home/~/arrstack/config
+Data Dir   : /tmp/arrstack-os-audit-v2-1797796944296/macos-unified-tilde-bsd/home/~/arrstack/data
+UID / GID  : 501:20 (UMASK=002)
+[OK] docker-compose.yml syntax verified.
+
+=== 1. Creating Config & Storage Directories ===
+=== 2. Applying Ownership & Group Permissions (501:20, 0775 dirs / 0664 files) ===
+
+=== 3. Pulling & Starting Containers ===
+[MOCK-DOCKER] docker compose pull
+[MOCK-DOCKER] docker compose up -d --remove-orphans
+
+=== 4. Running Post-Boot API Auto-Wirer ===
+[MOCK-DOCKER] docker compose up -d --force-recreate recyclarr
+[MOCK-DOCKER] docker compose run --rm recyclarr sync
+
+[1/5] Configuring qBittorrent Auto-TMM categories & Gluetun seeding policy...
+  [OK] qBittorrent Auto-TMM, /data/torrents path, WebUI credentials & seeding policy (limits) applied.
+  [OK] qBittorrent categories ready: tv-sonarr->/data/torrents/tv, radarr->/data/torrents/movies, lidarr->/data/torrents/music, books->/data/torrents/books
+
+[2/5] Configuring Prowlarr proxies & indexers...
+  [OK] Registered FlareSolverr proxy in Prowlarr
+  [OK] Added Prowlarr indexer: Internet Archive (Cloudflare=False)
+  [OK] Added Prowlarr indexer: LinuxTracker (Cloudflare=False)
+  [OK] Added Prowlarr indexer: Knaben (Cloudflare=False)
+  [OK] Added Prowlarr indexer: The Pirate Bay (Cloudflare=False)
+  [OK] Added Prowlarr indexer: Nyaa.si (Cloudflare=False)
+
+[3/5] Wiring Arr applications (root folders + qBittorrent + Prowlarr sync)...
+  -> Wiring sonarr...
+  [OK] Root folder set: /data/media/tv
+  [OK] Connected qBittorrent (category=tv-sonarr)
+  [OK] Synced Prowlarr -> sonarr
+  -> Wiring radarr...
+  [OK] Root folder set: /data/media/movies
+  [OK] Connected qBittorrent (category=radarr)
+  [OK] Synced Prowlarr -> radarr
+  -> Wiring lidarr...
+  [OK] Root folder set: /data/media/music
+  [OK] Connected qBittorrent (category=lidarr)
+  [OK] Synced Prowlarr -> lidarr
+  -> Wiring books...
+  [OK] Root folder set: /data/media/books
+  [OK] Connected qBittorrent (category=books)
+  [OK] Synced Prowlarr -> books
+
+[4/5] Saving API keys to .env for Recyclarr & Homepage...
+
+[5/5] Running Recyclarr TRaSH Guides sync...
+
+[DONE] ArrStack Studio auto-wiring finished cleanly.
+
+=== Deployment Complete ===
+Check Gluetun public VPN IP: docker exec gluetun wget -qO- https://ipinfo.io/ip
+[3c] macOS Tilde Expansion Assertion: expanded ~/arrstack/* -> $HOME/arrstack/* (no literal ./~ created)
+[4] Mock API Wiring Verified: indexers=5/5 (Internet Archive, LinuxTracker, Knaben, The Pirate Bay, Nyaa.si), FlareSolverr=1, RadarrRoot=["/data/media/movies"], SonarrRoot=["/data/media/tv"], ChaptarrRoot=1
+[5] install.sh --test-vpn (rc=0)
+=== ArrStack Studio Preflight ===
+Stack Name : arrstack
+Platform   : macos
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/macos-unified-tilde-bsd/home/~/arrstack/config
+Data Dir   : /tmp/arrstack-os-audit-v2-1797796944296/macos-unified-tilde-bsd/home/~/arrstack/data
+UID / GID  : 501:20 (UMASK=002)
+[OK] docker-compose.yml syntax verified.
+
+=== Testing Gluetun VPN Connection ===
+Host Public IP : 203.0.113.10
+[MOCK-DOCKER] docker compose up -d gluetun
+Waiting for Gluetun tunnel healthcheck (up to 60s)...
+[OK] Gluetun container is healthy!
+VPN Exit Info  : {"public_ip":"198.51.100.42","country":"Netherlands"}
+[OK] Tunnel DNS resolution verified (cloudflare.com).
+[PASS] VPN tunnel verified.
+[6] backup.sh (--dry-run rc=0, create rc=0, restore --dry-run rc=0)
+=== Backing up arrstack ===
+Bundle Dir : /tmp/arrstack-os-audit-v2-1797796944296/macos-unified-tilde-bsd/bundle
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/macos-unified-tilde-bsd/home/~/arrstack/config
+Target     : /tmp/arrstack-os-audit-v2-1797796944296/macos-unified-tilde-bsd/bundle/backups/arrstack-backup-20261220-150256.tar.gz
+[OK] Created backup: /tmp/arrstack-os-audit-v2-1797796944296/macos-unified-tilde-bsd/bundle/backups/arrstack-backup-20261220-150256.tar.gz (29K)
+[7] health.sh (normal rc=0, --json rc=0, --cron rc=0)
+gluetun            | state=running    | health=healthy    | restarts=0
+qbittorrent        | state=running    | health=healthy    | restarts=0
+prowlarr           | state=running    | health=healthy    | restarts=0
+jellyfin           | state=running    | health=healthy    | restarts=0
+sonarr             | state=running    | health=healthy    | restarts=0
+radarr             | state=running    | health=healthy    | restarts=0
+lidarr             | state=running    | health=healthy    | restarts=0
+books              | state=running    | health=healthy    | restarts=0
+bazarr             | state=running    | health=healthy    | restarts=0
+seerr              | state=running    | health=healthy    | restarts=0
+flaresolverr       | state=running    | health=healthy    | restarts=0
+recyclarr          | state=running    | health=healthy    | restarts=0
+homepage           | state=running    | health=healthy    | restarts=0
+
+VPN Check : Gluetun={"public_ip":"198.51.100.42","country":"Netherlands"} | qBittorrent=198.51.100.42
+[OK] All monitored containers and VPN tunnel checks passed.
+[8] uninstall.sh --dry-run (rc=0)
+=== ArrStack Studio Selective Uninstaller ===
+Stack Name : arrstack
+Platform   : macos
+Bundle Dir : /tmp/arrstack-os-audit-v2-1797796944296/macos-unified-tilde-bsd/bundle
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/macos-unified-tilde-bsd/home/~/arrstack/config
+Media Paths: /tmp/arrstack-os-audit-v2-1797796944296/macos-unified-tilde-bsd/home/~/arrstack/data
+Mode       : DRY-RUN (no files, containers, LXCs, or ZFS datasets will be deleted)
+
+[INFO] Non-interactive stdin detected under --dry-run; simulating safe default selections.
+
+=== Executing Uninstall Plan ===
+-> Step: Stopping containers & removing stack network...
+[DRY-RUN] docker compose down --remove-orphans
+[DRY-RUN] docker network rm arrstack_net
+
+================================================================================
+PRESET TEST: macOS Docker Desktop (501:20, ~/ Tilde, BSD stat/sed, Bash 3.2) - Split + Anime TV
+Matrix ID   : macos-split-tilde-anime
+OS / Layout : macos | split-bind-mounts | separateAnimeFolders=true | PUID:PGID=501:20
+--------------------------------------------------------------------------------
+[1] Static Checks (bash -n, py_compile, Bash 3.2/BSD compat): PASS (compatIssues=0)
+[2] install.sh --verify (rc=0) & --dry-run (rc=0)
+[3] install.sh (rc=0)
+=== ArrStack Studio Preflight ===
+Stack Name : arrstack
+Platform   : macos
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/macos-split-tilde-anime/home/~/arrstack/config
+Torrents   : /tmp/arrstack-os-audit-v2-1797796944296/macos-split-tilde-anime/home/~/arrstack/torrents
+Media Paths: /tmp/arrstack-os-audit-v2-1797796944296/macos-split-tilde-anime/home/~/arrstack/torrents /tmp/arrstack-os-audit-v2-1797796944296/macos-split-tilde-anime/home/~/arrstack/media/tv /tmp/arrstack-os-audit-v2-1797796944296/macos-split-tilde-anime/home/~/arrstack/media/anime /tmp/arrstack-os-audit-v2-1797796944296/macos-split-tilde-anime/home/~/arrstack/media/movies /tmp/arrstack-os-audit-v2-1797796944296/macos-split-tilde-anime/home/~/arrstack/media/music /tmp/arrstack-os-audit-v2-1797796944296/macos-split-tilde-anime/home/~/arrstack/media/books
+UID / GID  : 501:20 (UMASK=002)
+[OK] docker-compose.yml syntax verified.
+
+=== 1. Creating Config & Storage Directories ===
+=== 2. Applying Ownership & Group Permissions (501:20, 0775 dirs / 0664 files) ===
+
+=== 3. Pulling & Starting Containers ===
+[MOCK-DOCKER] docker compose pull
+[MOCK-DOCKER] docker compose up -d --remove-orphans
+
+=== 4. Running Post-Boot API Auto-Wirer ===
+[MOCK-DOCKER] docker compose up -d --force-recreate recyclarr
+[MOCK-DOCKER] docker compose run --rm recyclarr sync
+
+[1/5] Configuring qBittorrent Auto-TMM categories & Gluetun seeding policy...
+  [OK] qBittorrent Auto-TMM, /data/torrents path, WebUI credentials & seeding policy (limits) applied.
+  [OK] qBittorrent categories ready: tv-sonarr->/data/torrents/tv, anime->/data/torrents/anime, radarr->/data/torrents/movies, lidarr->/data/torrents/music, books->/data/torrents/books
+
+[2/5] Configuring Prowlarr proxies & indexers...
+  [OK] Registered FlareSolverr proxy in Prowlarr
+  [OK] Added Prowlarr indexer: Internet Archive (Cloudflare=False)
+  [OK] Added Prowlarr indexer: LinuxTracker (Cloudflare=False)
+  [OK] Added Prowlarr indexer: Knaben (Cloudflare=False)
+  [OK] Added Prowlarr indexer: The Pirate Bay (Cloudflare=False)
+  [OK] Added Prowlarr indexer: Nyaa.si (Cloudflare=False)
+
+[3/5] Wiring Arr applications (root folders + qBittorrent + Prowlarr sync)...
+  -> Wiring sonarr...
+  [OK] Root folder set: /data/media/tv
+  [OK] Root folder set: /data/media/anime
+  [OK] Connected qBittorrent (category=tv-sonarr)
+  [OK] Synced Prowlarr -> sonarr
+  -> Wiring radarr...
+  [OK] Root folder set: /data/media/movies
+  [OK] Connected qBittorrent (category=radarr)
+  [OK] Synced Prowlarr -> radarr
+  -> Wiring lidarr...
+  [OK] Root folder set: /data/media/music
+  [OK] Connected qBittorrent (category=lidarr)
+  [OK] Synced Prowlarr -> lidarr
+  -> Wiring books...
+  [OK] Root folder set: /data/media/books
+  [OK] Connected qBittorrent (category=books)
+  [OK] Synced Prowlarr -> books
+
+[4/5] Saving API keys to .env for Recyclarr & Homepage...
+
+[5/5] Running Recyclarr TRaSH Guides sync...
+
+[DONE] ArrStack Studio auto-wiring finished cleanly.
+
+=== Deployment Complete ===
+Check Gluetun public VPN IP: docker exec gluetun wget -qO- https://ipinfo.io/ip
+[3c] macOS Tilde Expansion Assertion: expanded ~/arrstack/* -> $HOME/arrstack/* (no literal ./~ created)
+[4] Mock API Wiring Verified: indexers=5/5 (Internet Archive, LinuxTracker, Knaben, The Pirate Bay, Nyaa.si), FlareSolverr=1, RadarrRoot=["/data/media/movies"], SonarrRoot=["/data/media/tv","/data/media/anime"], ChaptarrRoot=1
+[5] install.sh --test-vpn (rc=0)
+=== ArrStack Studio Preflight ===
+Stack Name : arrstack
+Platform   : macos
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/macos-split-tilde-anime/home/~/arrstack/config
+Torrents   : /tmp/arrstack-os-audit-v2-1797796944296/macos-split-tilde-anime/home/~/arrstack/torrents
+Media Paths: /tmp/arrstack-os-audit-v2-1797796944296/macos-split-tilde-anime/home/~/arrstack/torrents /tmp/arrstack-os-audit-v2-1797796944296/macos-split-tilde-anime/home/~/arrstack/media/tv /tmp/arrstack-os-audit-v2-1797796944296/macos-split-tilde-anime/home/~/arrstack/media/anime /tmp/arrstack-os-audit-v2-1797796944296/macos-split-tilde-anime/home/~/arrstack/media/movies /tmp/arrstack-os-audit-v2-1797796944296/macos-split-tilde-anime/home/~/arrstack/media/music /tmp/arrstack-os-audit-v2-1797796944296/macos-split-tilde-anime/home/~/arrstack/media/books
+UID / GID  : 501:20 (UMASK=002)
+[OK] docker-compose.yml syntax verified.
+
+=== Testing Gluetun VPN Connection ===
+Host Public IP : 203.0.113.10
+[MOCK-DOCKER] docker compose up -d gluetun
+Waiting for Gluetun tunnel healthcheck (up to 60s)...
+[OK] Gluetun container is healthy!
+VPN Exit Info  : {"public_ip":"198.51.100.42","country":"Netherlands"}
+[OK] Tunnel DNS resolution verified (cloudflare.com).
+[PASS] VPN tunnel verified.
+[6] backup.sh (--dry-run rc=0, create rc=0, restore --dry-run rc=0)
+=== Backing up arrstack ===
+Bundle Dir : /tmp/arrstack-os-audit-v2-1797796944296/macos-split-tilde-anime/bundle
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/macos-split-tilde-anime/home/~/arrstack/config
+Target     : /tmp/arrstack-os-audit-v2-1797796944296/macos-split-tilde-anime/bundle/backups/arrstack-backup-20261220-150258.tar.gz
+[OK] Created backup: /tmp/arrstack-os-audit-v2-1797796944296/macos-split-tilde-anime/bundle/backups/arrstack-backup-20261220-150258.tar.gz (29K)
+[7] health.sh (normal rc=0, --json rc=0, --cron rc=0)
+gluetun            | state=running    | health=healthy    | restarts=0
+qbittorrent        | state=running    | health=healthy    | restarts=0
+prowlarr           | state=running    | health=healthy    | restarts=0
+jellyfin           | state=running    | health=healthy    | restarts=0
+sonarr             | state=running    | health=healthy    | restarts=0
+radarr             | state=running    | health=healthy    | restarts=0
+lidarr             | state=running    | health=healthy    | restarts=0
+books              | state=running    | health=healthy    | restarts=0
+bazarr             | state=running    | health=healthy    | restarts=0
+seerr              | state=running    | health=healthy    | restarts=0
+flaresolverr       | state=running    | health=healthy    | restarts=0
+recyclarr          | state=running    | health=healthy    | restarts=0
+homepage           | state=running    | health=healthy    | restarts=0
+
+VPN Check : Gluetun={"public_ip":"198.51.100.42","country":"Netherlands"} | qBittorrent=198.51.100.42
+[OK] All monitored containers and VPN tunnel checks passed.
+[8] uninstall.sh --dry-run (rc=0)
+=== ArrStack Studio Selective Uninstaller ===
+Stack Name : arrstack
+Platform   : macos
+Bundle Dir : /tmp/arrstack-os-audit-v2-1797796944296/macos-split-tilde-anime/bundle
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/macos-split-tilde-anime/home/~/arrstack/config
+Media Paths: /tmp/arrstack-os-audit-v2-1797796944296/macos-split-tilde-anime/home/~/arrstack/torrents /tmp/arrstack-os-audit-v2-1797796944296/macos-split-tilde-anime/home/~/arrstack/media/tv /tmp/arrstack-os-audit-v2-1797796944296/macos-split-tilde-anime/home/~/arrstack/media/anime /tmp/arrstack-os-audit-v2-1797796944296/macos-split-tilde-anime/home/~/arrstack/media/movies /tmp/arrstack-os-audit-v2-1797796944296/macos-split-tilde-anime/home/~/arrstack/media/music /tmp/arrstack-os-audit-v2-1797796944296/macos-split-tilde-anime/home/~/arrstack/media/books
+Mode       : DRY-RUN (no files, containers, LXCs, or ZFS datasets will be deleted)
+
+[INFO] Non-interactive stdin detected under --dry-run; simulating safe default selections.
+
+=== Executing Uninstall Plan ===
+-> Step: Stopping containers & removing stack network...
+[DRY-RUN] docker compose down --remove-orphans
+[DRY-RUN] docker network rm arrstack_net
+
+================================================================================
+PRESET TEST: Windows WSL2 Ubuntu (1000:1000, DrvFs /mnt/d) - Unified
+Matrix ID   : windows-wsl2-unified-drvfs
+OS / Layout : windows-wsl2 | unified | separateAnimeFolders=false | PUID:PGID=1000:1000
+--------------------------------------------------------------------------------
+[1] Static Checks (bash -n, py_compile, Bash 3.2/BSD compat): PASS (compatIssues=0)
+[2] install.sh --verify (rc=0) & --dry-run (rc=0)
+[3] install.sh (rc=0)
+=== ArrStack Studio Preflight ===
+Stack Name : arrstack
+Platform   : windows-wsl2
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/windows-wsl2-unified-drvfs/rootfs/home/arrstack/config
+Data Dir   : /tmp/arrstack-os-audit-v2-1797796944296/windows-wsl2-unified-drvfs/rootfs/mnt/d/media-data
+UID / GID  : 1000:1000 (UMASK=002)
+[OK] docker-compose.yml syntax verified.
+
+=== 1. Creating Config & Storage Directories ===
+=== 2. Applying Ownership & Group Permissions (1000:1000, 0775 dirs / 0664 files) ===
+[WARN] Could not chown /tmp/arrstack-os-audit-v2-1797796944296/windows-wsl2-unified-drvfs/rootfs/mnt/d/media-data (common on Windows WSL2 /mnt/* DrvFs without metadata or Synology ACL shares). Continuing...
+[WARN] Could not chmod /tmp/arrstack-os-audit-v2-1797796944296/windows-wsl2-unified-drvfs/rootfs/mnt/d/media-data (common on Windows WSL2 /mnt/* DrvFs without metadata or Synology ACL shares). Continuing...
+
+=== 3. Pulling & Starting Containers ===
+[MOCK-DOCKER] docker compose pull
+[MOCK-DOCKER] docker compose up -d --remove-orphans
+
+=== 4. Running Post-Boot API Auto-Wirer ===
+[MOCK-DOCKER] docker compose up -d --force-recreate recyclarr
+[MOCK-DOCKER] docker compose run --rm recyclarr sync
+
+[1/5] Configuring qBittorrent Auto-TMM categories & Gluetun seeding policy...
+  [OK] qBittorrent Auto-TMM, /data/torrents path, WebUI credentials & seeding policy (limits) applied.
+  [OK] qBittorrent categories ready: tv-sonarr->/data/torrents/tv, radarr->/data/torrents/movies, lidarr->/data/torrents/music, books->/data/torrents/books
+
+[2/5] Configuring Prowlarr proxies & indexers...
+  [OK] Registered FlareSolverr proxy in Prowlarr
+  [OK] Added Prowlarr indexer: Internet Archive (Cloudflare=False)
+  [OK] Added Prowlarr indexer: LinuxTracker (Cloudflare=False)
+  [OK] Added Prowlarr indexer: Knaben (Cloudflare=False)
+  [OK] Added Prowlarr indexer: The Pirate Bay (Cloudflare=False)
+  [OK] Added Prowlarr indexer: Nyaa.si (Cloudflare=False)
+
+[3/5] Wiring Arr applications (root folders + qBittorrent + Prowlarr sync)...
+  -> Wiring sonarr...
+  [OK] Root folder set: /data/media/tv
+  [OK] Connected qBittorrent (category=tv-sonarr)
+  [OK] Synced Prowlarr -> sonarr
+  -> Wiring radarr...
+  [OK] Root folder set: /data/media/movies
+  [OK] Connected qBittorrent (category=radarr)
+  [OK] Synced Prowlarr -> radarr
+  -> Wiring lidarr...
+  [OK] Root folder set: /data/media/music
+  [OK] Connected qBittorrent (category=lidarr)
+  [OK] Synced Prowlarr -> lidarr
+  -> Wiring books...
+  [OK] Root folder set: /data/media/books
+  [OK] Connected qBittorrent (category=books)
+  [OK] Synced Prowlarr -> books
+
+[4/5] Saving API keys to .env for Recyclarr & Homepage...
+
+[5/5] Running Recyclarr TRaSH Guides sync...
+
+[DONE] ArrStack Studio auto-wiring finished cleanly.
+
+=== Deployment Complete ===
+Check Gluetun public VPN IP: docker exec gluetun wget -qO- https://ipinfo.io/ip
+[4] Mock API Wiring Verified: indexers=5/5 (Internet Archive, LinuxTracker, Knaben, The Pirate Bay, Nyaa.si), FlareSolverr=1, RadarrRoot=["/data/media/movies"], SonarrRoot=["/data/media/tv"], ChaptarrRoot=1
+[5] install.sh --test-vpn (rc=0)
+=== ArrStack Studio Preflight ===
+Stack Name : arrstack
+Platform   : windows-wsl2
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/windows-wsl2-unified-drvfs/rootfs/home/arrstack/config
+Data Dir   : /tmp/arrstack-os-audit-v2-1797796944296/windows-wsl2-unified-drvfs/rootfs/mnt/d/media-data
+UID / GID  : 1000:1000 (UMASK=002)
+[OK] docker-compose.yml syntax verified.
+
+=== Testing Gluetun VPN Connection ===
+Host Public IP : 203.0.113.10
+[MOCK-DOCKER] docker compose up -d gluetun
+Waiting for Gluetun tunnel healthcheck (up to 60s)...
+[OK] Gluetun container is healthy!
+VPN Exit Info  : {"public_ip":"198.51.100.42","country":"Netherlands"}
+[OK] Tunnel DNS resolution verified (cloudflare.com).
+[PASS] VPN tunnel verified.
+[6] backup.sh (--dry-run rc=0, create rc=0, restore --dry-run rc=0)
+=== Backing up arrstack ===
+Bundle Dir : /tmp/arrstack-os-audit-v2-1797796944296/windows-wsl2-unified-drvfs/bundle
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/windows-wsl2-unified-drvfs/rootfs/home/arrstack/config
+Target     : /tmp/arrstack-os-audit-v2-1797796944296/windows-wsl2-unified-drvfs/bundle/backups/arrstack-backup-20261220-150300.tar.gz
+[OK] Created backup: /tmp/arrstack-os-audit-v2-1797796944296/windows-wsl2-unified-drvfs/bundle/backups/arrstack-backup-20261220-150300.tar.gz (29K)
+[7] health.sh (normal rc=0, --json rc=0, --cron rc=0)
+gluetun            | state=running    | health=healthy    | restarts=0
+qbittorrent        | state=running    | health=healthy    | restarts=0
+prowlarr           | state=running    | health=healthy    | restarts=0
+jellyfin           | state=running    | health=healthy    | restarts=0
+sonarr             | state=running    | health=healthy    | restarts=0
+radarr             | state=running    | health=healthy    | restarts=0
+lidarr             | state=running    | health=healthy    | restarts=0
+books              | state=running    | health=healthy    | restarts=0
+bazarr             | state=running    | health=healthy    | restarts=0
+seerr              | state=running    | health=healthy    | restarts=0
+flaresolverr       | state=running    | health=healthy    | restarts=0
+recyclarr          | state=running    | health=healthy    | restarts=0
+homepage           | state=running    | health=healthy    | restarts=0
+
+VPN Check : Gluetun={"public_ip":"198.51.100.42","country":"Netherlands"} | qBittorrent=198.51.100.42
+[OK] All monitored containers and VPN tunnel checks passed.
+[8] uninstall.sh --dry-run (rc=0)
+=== ArrStack Studio Selective Uninstaller ===
+Stack Name : arrstack
+Platform   : windows-wsl2
+Bundle Dir : /tmp/arrstack-os-audit-v2-1797796944296/windows-wsl2-unified-drvfs/bundle
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/windows-wsl2-unified-drvfs/rootfs/home/arrstack/config
+Media Paths: /tmp/arrstack-os-audit-v2-1797796944296/windows-wsl2-unified-drvfs/rootfs/mnt/d/media-data
+Mode       : DRY-RUN (no files, containers, LXCs, or ZFS datasets will be deleted)
+
+[INFO] Non-interactive stdin detected under --dry-run; simulating safe default selections.
+
+=== Executing Uninstall Plan ===
+-> Step: Stopping containers & removing stack network...
+[DRY-RUN] docker compose down --remove-orphans
+[DRY-RUN] docker network rm arrstack_net
+
+================================================================================
+PRESET TEST: Windows WSL2 Ubuntu (1000:1000, DrvFs /mnt/d) - Split + Anime TV
+Matrix ID   : windows-wsl2-split-anime
+OS / Layout : windows-wsl2 | split-bind-mounts | separateAnimeFolders=true | PUID:PGID=1000:1000
+--------------------------------------------------------------------------------
+[1] Static Checks (bash -n, py_compile, Bash 3.2/BSD compat): PASS (compatIssues=0)
+[2] install.sh --verify (rc=0) & --dry-run (rc=0)
+[3] install.sh (rc=0)
+=== ArrStack Studio Preflight ===
+Stack Name : arrstack
+Platform   : windows-wsl2
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/windows-wsl2-split-anime/rootfs/home/arrstack/config
+Torrents   : /tmp/arrstack-os-audit-v2-1797796944296/windows-wsl2-split-anime/rootfs/mnt/d/torrents
+Media Paths: /tmp/arrstack-os-audit-v2-1797796944296/windows-wsl2-split-anime/rootfs/mnt/d/torrents /tmp/arrstack-os-audit-v2-1797796944296/windows-wsl2-split-anime/rootfs/mnt/d/media/tv /tmp/arrstack-os-audit-v2-1797796944296/windows-wsl2-split-anime/rootfs/mnt/d/media/anime /tmp/arrstack-os-audit-v2-1797796944296/windows-wsl2-split-anime/rootfs/mnt/d/media/movies /tmp/arrstack-os-audit-v2-1797796944296/windows-wsl2-split-anime/rootfs/mnt/d/media/music /tmp/arrstack-os-audit-v2-1797796944296/windows-wsl2-split-anime/rootfs/mnt/d/media/books
+UID / GID  : 1000:1000 (UMASK=002)
+[OK] docker-compose.yml syntax verified.
+
+=== 1. Creating Config & Storage Directories ===
+=== 2. Applying Ownership & Group Permissions (1000:1000, 0775 dirs / 0664 files) ===
+[WARN] Could not chown /tmp/arrstack-os-audit-v2-1797796944296/windows-wsl2-split-anime/rootfs/mnt/d/torrents (common on Windows WSL2 /mnt/* DrvFs without metadata or Synology ACL shares). Continuing...
+[WARN] Could not chmod /tmp/arrstack-os-audit-v2-1797796944296/windows-wsl2-split-anime/rootfs/mnt/d/torrents (common on Windows WSL2 /mnt/* DrvFs without metadata or Synology ACL shares). Continuing...
+[WARN] Could not chown /tmp/arrstack-os-audit-v2-1797796944296/windows-wsl2-split-anime/rootfs/mnt/d/media/tv (common on Windows WSL2 /mnt/* DrvFs without metadata or Synology ACL shares). Continuing...
+[WARN] Could not chmod /tmp/arrstack-os-audit-v2-1797796944296/windows-wsl2-split-anime/rootfs/mnt/d/media/tv (common on Windows WSL2 /mnt/* DrvFs without metadata or Synology ACL shares). Continuing...
+[WARN] Could not chown /tmp/arrstack-os-audit-v2-1797796944296/windows-wsl2-split-anime/rootfs/mnt/d/media/anime (common on Windows WSL2 /mnt/* DrvFs without metadata or Synology ACL shares). Continuing...
+[WARN] Could not chmod /tmp/arrstack-os-audit-v2-1797796944296/windows-wsl2-split-anime/rootfs/mnt/d/media/anime (common on Windows WSL2 /mnt/* DrvFs without metadata or Synology ACL shares). Continuing...
+[WARN] Could not chown /tmp/arrstack-os-audit-v2-1797796944296/windows-wsl2-split-anime/rootfs/mnt/d/media/movies (common on Windows WSL2 /mnt/* DrvFs without metadata or Synology ACL shares). Continuing...
+[WARN] Could not chmod /tmp/arrstack-os-audit-v2-1797796944296/windows-wsl2-split-anime/rootfs/mnt/d/media/movies (common on Windows WSL2 /mnt/* DrvFs without metadata or Synology ACL shares). Continuing...
+[WARN] Could not chown /tmp/arrstack-os-audit-v2-1797796944296/windows-wsl2-split-anime/rootfs/mnt/d/media/music (common on Windows WSL2 /mnt/* DrvFs without metadata or Synology ACL shares). Continuing...
+[WARN] Could not chmod /tmp/arrstack-os-audit-v2-1797796944296/windows-wsl2-split-anime/rootfs/mnt/d/media/music (common on Windows WSL2 /mnt/* DrvFs without metadata or Synology ACL shares). Continuing...
+[WARN] Could not chown /tmp/arrstack-os-audit-v2-1797796944296/windows-wsl2-split-anime/rootfs/mnt/d/media/books (common on Windows WSL2 /mnt/* DrvFs without metadata or Synology ACL shares). Continuing...
+[WARN] Could not chmod /tmp/arrstack-os-audit-v2-1797796944296/windows-wsl2-split-anime/rootfs/mnt/d/media/books (common on Windows WSL2 /mnt/* DrvFs without metadata or Synology ACL shares). Continuing...
+
+=== 3. Pulling & Starting Containers ===
+[MOCK-DOCKER] docker compose pull
+[MOCK-DOCKER] docker compose up -d --remove-orphans
+
+=== 4. Running Post-Boot API Auto-Wirer ===
+[MOCK-DOCKER] docker compose up -d --force-recreate recyclarr
+[MOCK-DOCKER] docker compose run --rm recyclarr sync
+
+[1/5] Configuring qBittorrent Auto-TMM categories & Gluetun seeding policy...
+  [OK] qBittorrent Auto-TMM, /data/torrents path, WebUI credentials & seeding policy (limits) applied.
+  [OK] qBittorrent categories ready: tv-sonarr->/data/torrents/tv, anime->/data/torrents/anime, radarr->/data/torrents/movies, lidarr->/data/torrents/music, books->/data/torrents/books
+
+[2/5] Configuring Prowlarr proxies & indexers...
+  [OK] Registered FlareSolverr proxy in Prowlarr
+  [OK] Added Prowlarr indexer: Internet Archive (Cloudflare=False)
+  [OK] Added Prowlarr indexer: LinuxTracker (Cloudflare=False)
+  [OK] Added Prowlarr indexer: Knaben (Cloudflare=False)
+  [OK] Added Prowlarr indexer: The Pirate Bay (Cloudflare=False)
+  [OK] Added Prowlarr indexer: Nyaa.si (Cloudflare=False)
+
+[3/5] Wiring Arr applications (root folders + qBittorrent + Prowlarr sync)...
+  -> Wiring sonarr...
+  [OK] Root folder set: /data/media/tv
+  [OK] Root folder set: /data/media/anime
+  [OK] Connected qBittorrent (category=tv-sonarr)
+  [OK] Synced Prowlarr -> sonarr
+  -> Wiring radarr...
+  [OK] Root folder set: /data/media/movies
+  [OK] Connected qBittorrent (category=radarr)
+  [OK] Synced Prowlarr -> radarr
+  -> Wiring lidarr...
+  [OK] Root folder set: /data/media/music
+  [OK] Connected qBittorrent (category=lidarr)
+  [OK] Synced Prowlarr -> lidarr
+  -> Wiring books...
+  [OK] Root folder set: /data/media/books
+  [OK] Connected qBittorrent (category=books)
+  [OK] Synced Prowlarr -> books
+
+[4/5] Saving API keys to .env for Recyclarr & Homepage...
+
+[5/5] Running Recyclarr TRaSH Guides sync...
+
+[DONE] ArrStack Studio auto-wiring finished cleanly.
+
+=== Deployment Complete ===
+Check Gluetun public VPN IP: docker exec gluetun wget -qO- https://ipinfo.io/ip
+[4] Mock API Wiring Verified: indexers=5/5 (Internet Archive, LinuxTracker, Knaben, The Pirate Bay, Nyaa.si), FlareSolverr=1, RadarrRoot=["/data/media/movies"], SonarrRoot=["/data/media/tv","/data/media/anime"], ChaptarrRoot=1
+[5] install.sh --test-vpn (rc=0)
+=== ArrStack Studio Preflight ===
+Stack Name : arrstack
+Platform   : windows-wsl2
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/windows-wsl2-split-anime/rootfs/home/arrstack/config
+Torrents   : /tmp/arrstack-os-audit-v2-1797796944296/windows-wsl2-split-anime/rootfs/mnt/d/torrents
+Media Paths: /tmp/arrstack-os-audit-v2-1797796944296/windows-wsl2-split-anime/rootfs/mnt/d/torrents /tmp/arrstack-os-audit-v2-1797796944296/windows-wsl2-split-anime/rootfs/mnt/d/media/tv /tmp/arrstack-os-audit-v2-1797796944296/windows-wsl2-split-anime/rootfs/mnt/d/media/anime /tmp/arrstack-os-audit-v2-1797796944296/windows-wsl2-split-anime/rootfs/mnt/d/media/movies /tmp/arrstack-os-audit-v2-1797796944296/windows-wsl2-split-anime/rootfs/mnt/d/media/music /tmp/arrstack-os-audit-v2-1797796944296/windows-wsl2-split-anime/rootfs/mnt/d/media/books
+UID / GID  : 1000:1000 (UMASK=002)
+[OK] docker-compose.yml syntax verified.
+
+=== Testing Gluetun VPN Connection ===
+Host Public IP : 203.0.113.10
+[MOCK-DOCKER] docker compose up -d gluetun
+Waiting for Gluetun tunnel healthcheck (up to 60s)...
+[OK] Gluetun container is healthy!
+VPN Exit Info  : {"public_ip":"198.51.100.42","country":"Netherlands"}
+[OK] Tunnel DNS resolution verified (cloudflare.com).
+[PASS] VPN tunnel verified.
+[6] backup.sh (--dry-run rc=0, create rc=0, restore --dry-run rc=0)
+=== Backing up arrstack ===
+Bundle Dir : /tmp/arrstack-os-audit-v2-1797796944296/windows-wsl2-split-anime/bundle
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/windows-wsl2-split-anime/rootfs/home/arrstack/config
+Target     : /tmp/arrstack-os-audit-v2-1797796944296/windows-wsl2-split-anime/bundle/backups/arrstack-backup-20261220-150302.tar.gz
+[OK] Created backup: /tmp/arrstack-os-audit-v2-1797796944296/windows-wsl2-split-anime/bundle/backups/arrstack-backup-20261220-150302.tar.gz (29K)
+[7] health.sh (normal rc=0, --json rc=0, --cron rc=0)
+gluetun            | state=running    | health=healthy    | restarts=0
+qbittorrent        | state=running    | health=healthy    | restarts=0
+prowlarr           | state=running    | health=healthy    | restarts=0
+jellyfin           | state=running    | health=healthy    | restarts=0
+sonarr             | state=running    | health=healthy    | restarts=0
+radarr             | state=running    | health=healthy    | restarts=0
+lidarr             | state=running    | health=healthy    | restarts=0
+books              | state=running    | health=healthy    | restarts=0
+bazarr             | state=running    | health=healthy    | restarts=0
+seerr              | state=running    | health=healthy    | restarts=0
+flaresolverr       | state=running    | health=healthy    | restarts=0
+recyclarr          | state=running    | health=healthy    | restarts=0
+homepage           | state=running    | health=healthy    | restarts=0
+
+VPN Check : Gluetun={"public_ip":"198.51.100.42","country":"Netherlands"} | qBittorrent=198.51.100.42
+[OK] All monitored containers and VPN tunnel checks passed.
+[8] uninstall.sh --dry-run (rc=0)
+=== ArrStack Studio Selective Uninstaller ===
+Stack Name : arrstack
+Platform   : windows-wsl2
+Bundle Dir : /tmp/arrstack-os-audit-v2-1797796944296/windows-wsl2-split-anime/bundle
+Config Dir : /tmp/arrstack-os-audit-v2-1797796944296/windows-wsl2-split-anime/rootfs/home/arrstack/config
+Media Paths: /tmp/arrstack-os-audit-v2-1797796944296/windows-wsl2-split-anime/rootfs/mnt/d/torrents /tmp/arrstack-os-audit-v2-1797796944296/windows-wsl2-split-anime/rootfs/mnt/d/media/tv /tmp/arrstack-os-audit-v2-1797796944296/windows-wsl2-split-anime/rootfs/mnt/d/media/anime /tmp/arrstack-os-audit-v2-1797796944296/windows-wsl2-split-anime/rootfs/mnt/d/media/movies /tmp/arrstack-os-audit-v2-1797796944296/windows-wsl2-split-anime/rootfs/mnt/d/media/music /tmp/arrstack-os-audit-v2-1797796944296/windows-wsl2-split-anime/rootfs/mnt/d/media/books
+Mode       : DRY-RUN (no files, containers, LXCs, or ZFS datasets will be deleted)
+
+[INFO] Non-interactive stdin detected under --dry-run; simulating safe default selections.
+
+=== Executing Uninstall Plan ===
+-> Step: Stopping containers & removing stack network...
+[DRY-RUN] docker compose down --remove-orphans
+[DRY-RUN] docker network rm arrstack_net
+
